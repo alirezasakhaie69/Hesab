@@ -14,6 +14,8 @@ const I18N = {
     debtor: "بدهکار",
     creditor: "بستانکار",
     description: "توضیح",
+    date: "تاریخ",
+    calendar: "تقویم",
     submit: "ثبت",
     person1: "شخص ۱",
     person2: "شخص ۲",
@@ -61,6 +63,8 @@ const I18N = {
     debtor: "Debtor",
     creditor: "Creditor",
     description: "Description",
+    date: "Date",
+    calendar: "Calendar",
     submit: "Submit",
     person1: "Person 1",
     person2: "Person 2",
@@ -173,6 +177,97 @@ function dateInputsToIso(prefix) {
   const g = lang === "fa" ? toGregorian(y, m, d) : { gy: y, gm: m, gd: d };
   return `${g.gy}-${pad(g.gm)}-${pad(g.gd)}`;
 }
+function datePartsNow() {
+  const p = todayParts();
+  return { y: p.jy || p.y, m: p.jm || p.m, d: p.jd || p.d };
+}
+function monthLength(y, m) {
+  if (lang === "fa") {
+    if (m <= 6) return 31;
+    if (m <= 11) return 30;
+    const g = toGregorian(y, 12, 30);
+    const back = toJalaali(g.gy, g.gm, g.gd);
+    return back.jy === y && back.jm === 12 && back.jd === 30 ? 30 : 29;
+  }
+  return new Date(y, m, 0).getDate();
+}
+function weekdayOf(y, m, d) {
+  const g = lang === "fa" ? toGregorian(y, m, d) : { gy: y, gm: m, gd: d };
+  return new Date(g.gy, g.gm - 1, g.gd).getDay();
+}
+function dateField(prefix, label) {
+  const p = datePartsNow();
+  return `<div class="date-field"><label>${esc(label || t().date)}</label>
+    <div class="date-row">
+      <input id="${prefix}-y" inputmode="numeric" value="${p.y}" />
+      <input id="${prefix}-m" inputmode="numeric" value="${p.m}" />
+      <input id="${prefix}-d" inputmode="numeric" value="${p.d}" />
+      <button type="button" class="neon neon-cyan cal-btn" data-cal="${prefix}" aria-label="${esc(t().calendar)}">▦</button>
+    </div></div>`;
+}
+const MONTHS = {
+  fa: ["فروردین","اردیبهشت","خرداد","تیر","مرداد","شهریور","مهر","آبان","آذر","دی","بهمن","اسفند"],
+  en: ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
+};
+const WEEKDAYS = { fa: ["ش","ی","د","س","چ","پ","ج"], en: ["Su","Mo","Tu","We","Th","Fr","Sa"] };
+function closeCalendar() {
+  document.getElementById("cal-pop")?.remove();
+}
+function openCalendar(prefix, anchor) {
+  closeCalendar();
+  let y = Number($(prefix + "-y").value) || datePartsNow().y;
+  let m = Number($(prefix + "-m").value) || datePartsNow().m;
+  const pop = document.createElement("div");
+  pop.id = "cal-pop";
+  pop.className = "cal-pop";
+  const paint = () => {
+    const len = monthLength(y, m);
+    const first = weekdayOf(y, m, 1);
+    const lead = lang === "fa" ? (first + 1) % 7 : first;
+    const names = WEEKDAYS[lang === "fa" ? "fa" : "en"];
+    const monthName = MONTHS[lang === "fa" ? "fa" : "en"][m - 1];
+    let cells = "";
+    for (let i = 0; i < lead; i++) cells += `<span></span>`;
+    for (let day = 1; day <= len; day++) cells += `<button type="button" data-day="${day}">${day}</button>`;
+    pop.innerHTML = `<div class="cal-head">
+      <button type="button" data-nav="-1">‹</button>
+      <strong>${monthName} ${y}</strong>
+      <button type="button" data-nav="1">›</button>
+    </div><div class="cal-grid">${names.map((n) => `<span class="cal-wd">${n}</span>`).join("")}${cells}</div>`;
+    pop.querySelectorAll("[data-nav]").forEach((btn) => btn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      m += Number(btn.dataset.nav);
+      if (m < 1) { m = 12; y--; }
+      if (m > 12) { m = 1; y++; }
+      paint();
+    }));
+    pop.querySelectorAll("[data-day]").forEach((btn) => btn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      $(prefix + "-y").value = y;
+      $(prefix + "-m").value = m;
+      $(prefix + "-d").value = btn.dataset.day;
+      closeCalendar();
+    }));
+  };
+  paint();
+  document.body.appendChild(pop);
+  const rect = anchor.getBoundingClientRect();
+  pop.style.top = `${rect.bottom + 6}px`;
+  pop.style.left = `${Math.max(8, rect.left)}px`;
+}
+document.addEventListener("click", (ev) => {
+  if (ev.target.closest("#cal-pop") || ev.target.closest(".cal-btn")) return;
+  closeCalendar();
+});
+function bindCalendars() {
+  document.querySelectorAll(".cal-btn").forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openCalendar(btn.dataset.cal, btn);
+    });
+  });
+}
 
 async function api(url, options = {}) {
   const res = await fetch(url, {
@@ -228,6 +323,7 @@ async function renderEntry() {
       <div><label>${esc(t().debtor)}</label><select id="debtor" required>${personOptions()}</select></div>
       <div><label>${esc(t().creditor)}</label><select id="creditor" required>${personOptions()}</select></div>
       <div class="span-2"><label>${esc(t().description)}</label><input id="description" /></div>
+      ${dateField("entry")}
       <div><button class="neon neon-cyan" type="submit">${esc(t().submit)}</button></div>
       <p id="entry-msg" class="error"></p>
     </form>
@@ -245,6 +341,7 @@ async function renderEntry() {
           debtorId: $("debtor").value,
           creditorId: $("creditor").value,
           description: $("description").value,
+          createdOn: dateInputsToIso("entry"),
         }),
       });
       await renderEntry();
@@ -252,6 +349,7 @@ async function renderEntry() {
       $("entry-msg").textContent = err.message;
     }
   });
+  bindCalendars();
 }
 
 function balanceText(data) {
@@ -270,10 +368,6 @@ function balanceText(data) {
 
 async function renderInvoices() {
   const archive = await api("/api/settlements");
-  const now = todayParts();
-  const y = now.jy || now.y;
-  const m = now.jm || now.m;
-  const d = now.jd || now.d;
   $("main").innerHTML = `<section class="panel">
     <form id="inv-form" class="card filters">
       <div><label>${esc(t().person1)}</label><select id="p1">${personOptions()}</select></div>
@@ -282,20 +376,14 @@ async function renderInvoices() {
     </form>
     <div id="statement"></div>
     <form id="settle-form" class="card filters">
-      <div><label>${esc(t().settleDate)} (${lang === "fa" ? "شمسی" : "Gregorian"})</label>
-        <div class="row-actions">
-          <input id="set-y" type="number" value="${y}" />
-          <input id="set-m" type="number" value="${m}" />
-          <input id="set-d" type="number" value="${d}" />
-        </div>
-      </div>
+      ${dateField("set", t().settleDate)}
       <div><label>${esc(t().note)}</label><input id="settle-note" /></div>
       <div><button class="neon neon-amber" type="submit">${esc(t().settle)}</button></div>
       <div class="row-actions">
-        <button type="button" class="neon neon-lime" id="send-bale">${esc(t().sendBale)}</button>
-        <button type="button" class="neon neon-lime" id="send-tg">${esc(t().sendTelegram)}</button>
-        <button type="button" class="neon neon-magenta" id="pdf-bale">${esc(t().pdfBale)}</button>
-        <button type="button" class="neon neon-magenta" id="pdf-tg">${esc(t().pdfTelegram)}</button>
+        <button type="button" class="neon neon-teal" id="send-bale">${esc(t().sendBale)}</button>
+        <button type="button" class="neon neon-teal" id="send-tg">${esc(t().sendTelegram)}</button>
+        <button type="button" class="neon neon-yellow" id="pdf-bale">${esc(t().pdfBale)}</button>
+        <button type="button" class="neon neon-yellow" id="pdf-tg">${esc(t().pdfTelegram)}</button>
       </div>
       <p id="inv-msg" class="error"></p>
     </form>
@@ -344,6 +432,7 @@ async function renderInvoices() {
   $("send-tg").onclick = () => send("text", "telegram");
   $("pdf-bale").onclick = () => send("pdf", "bale");
   $("pdf-tg").onclick = () => send("pdf", "telegram");
+  bindCalendars();
 }
 
 async function renderPeople() {

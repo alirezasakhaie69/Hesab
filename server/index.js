@@ -229,6 +229,10 @@ app.post("/api/entries", requireUser, (req, res) => {
   const debtorId = Number(req.body.debtorId);
   const creditorId = Number(req.body.creditorId);
   const description = cleanText(req.body.description, 500);
+  const createdOn = String(req.body.createdOn || "");
+  if (createdOn && !/^\d{4}-\d{2}-\d{2}$/.test(createdOn)) {
+    return res.status(400).json({ error: "Invalid date" });
+  }
   if (!itemName || !Number.isFinite(amount) || amount <= 0) {
     return res.status(400).json({ error: "Item name and a positive amount are required" });
   }
@@ -240,10 +244,10 @@ app.post("/api/entries", requireUser, (req, res) => {
   if (!debtor || !creditor) return res.status(400).json({ error: "Person not found" });
   const info = db
     .prepare(
-      `INSERT INTO entries (item_name, amount, debtor_id, creditor_id, description, created_by)
-       VALUES (?, ?, ?, ?, ?, ?)`
+      `INSERT INTO entries (item_name, amount, debtor_id, creditor_id, description, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`
     )
-    .run(itemName, amount, debtorId, creditorId, description, req.user.id);
+    .run(itemName, amount, debtorId, creditorId, description, req.user.id, createdOn ? createdOn + " 12:00:00" : null);
   res.json({ id: info.lastInsertRowid });
 });
 

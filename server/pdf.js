@@ -10,6 +10,25 @@ function fontPath() {
   return candidates.find((p) => fs.existsSync(p)) || null;
 }
 
+function drawLine(doc, line, left, right, rtl) {
+  const y = doc.y;
+  if (!rtl) {
+    doc.text(line, left, y, { width: right - left, align: "left" });
+    return;
+  }
+  const parts = String(line).split(/(\d[\d,./]*)/g).filter((part) => part !== "");
+  let x = right;
+  for (const part of parts) {
+    const numeric = /^\d/.test(part);
+    const features = numeric ? [] : ["rtla"];
+    const w = doc.widthOfString(part, { features });
+    x -= w;
+    doc.text(part, x, y, { lineBreak: false, features, width: w + 2 });
+  }
+  doc.y = y;
+  doc.moveDown();
+}
+
 function buildStatementPdf({ title, lines, headers, rows, rtl }) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: 36 });
@@ -22,17 +41,15 @@ function buildStatementPdf({ title, lines, headers, rows, rtl }) {
     if (font) doc.font(font);
     else doc.font("Helvetica");
 
-    const textOpt = { align: "right", features: rtl ? ["rtla"] : [] };
     const left = doc.page.margins.left;
     const right = doc.page.width - doc.page.margins.right;
     const width = right - left;
 
-    doc.fontSize(16).text(title, left, doc.y, { width, ...textOpt });
+    doc.fontSize(16);
+    drawLine(doc, title, left, right, rtl);
     doc.moveDown(0.4);
     doc.fontSize(11);
-    for (const line of lines) {
-      doc.text(line, left, doc.y, { width, ...textOpt });
-    }
+    for (const line of lines) drawLine(doc, line, left, right, rtl);
     doc.moveDown(0.7);
 
     const weights = [0.5, 1.5, 1, 1.1, 1.1, 1.6, 1.1];

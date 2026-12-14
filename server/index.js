@@ -210,6 +210,21 @@ app.delete("/api/people/:id", requireUser, requireAdmin, (req, res) => {
   res.json({ ok: true, archived: false });
 });
 
+app.patch("/api/people/:id", requireUser, requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const name = cleanText(req.body.name, 120);
+  if (!name) return res.status(400).json({ error: "Name is required" });
+  const row = db.prepare("SELECT id FROM people WHERE id = ? AND active = 1").get(id);
+  if (!row) return res.status(404).json({ error: "Person not found" });
+  try {
+    db.prepare("UPDATE people SET name = ?, bale_id = ?, telegram_id = ? WHERE id = ?")
+      .run(name, cleanId(req.body.baleId), cleanId(req.body.telegramId), id);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: "That person already exists" });
+  }
+});
+
 app.get("/api/entries", requireUser, (req, res) => {
   const rows = db
     .prepare(
@@ -249,6 +264,49 @@ app.post("/api/entries", requireUser, (req, res) => {
     )
     .run(itemName, amount, debtorId, creditorId, description, req.user.id, createdOn ? createdOn + " 12:00:00" : null);
   res.json({ id: info.lastInsertRowid });
+});
+
+function entryPayload(body) {
+  const itemName = cleanText(body.itemName, 200);
+  const amount = roundMoney(body.amount);
+  const debtorId = Number(body.debtorId);
+  const creditorId = Number(body.creditorId);
+  const description = cleanText(body.description, 500);
+  const createdOn = String(body.createdOn || "");
+  if (createdOn && !/^\d{4}-\d{2}-\d{2}$/.test(createdOn)) return { error: "Invalid date" };
+  if (!itemName || !Number.isFinite(amount) || amount <= 0) return { error: "Item name and a positive amount are required" };
+  if (!debtorId || !creditorId || debtorId === creditorId) return { error: "Choose two different people" };
+  const debtor = db.prepare("SELECT id FROM people WHERE id = ? AND active = 1").get(debtorId);
+  const creditor = db.prepare("SELECT id FROM people WHERE id = ? AND active = 1").get(creditorId);
+  if (!debtor || !creditor) return { error: "Person not found" };
+  return { itemName, amount, debtorId, creditorId, description, createdOn };
+}
+
+app.patch("/api/entries/:id", requireUser, (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare("SELECT id FROM entries WHERE id = ?").get(id);
+  if (!existing) return res.status(404).json({ error: "Entry not found" });
+  const data = entryPayload(req.body);
+  if (data.error) return res.status(400).json({ error: data.error });
+  db.prepare(
+    `UPDATE entries SET item_name = ?, amount = ?, debtor_id = ?, creditor_id = ?, description = ?,
+      created_at = COALESCE(?, created_at) WHERE id = ?`
+  ).run(
+    data.itemName,
+    data.amount,
+    data.debtorId,
+    data.creditorId,
+    data.description,
+    data.createdOn ? data.createdOn + " 12:00:00" : null,
+    id
+  );
+  res.json({ ok: true });
+});
+
+app.delete("/api/entries/:id", requireUser, (req, res) => {
+  const info = db.prepare("DELETE FROM entries WHERE id = ?").run(Number(req.params.id));
+  if (!info.changes) return res.status(404).json({ error: "Entry not found" });
+  res.json({ ok: true });
 });
 
 app.get("/api/statement", requireUser, (req, res) => {
@@ -309,40 +367,45 @@ app.post("/api/settlements", requireUser, (req, res) => {
   res.json({ ok: true });
 });
 
+function moneyText(n) {
+  const num = Number(n);
+  if (!Number.isFinite(num)) return String(n ?? "");
+  return num.toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
 function messageText(data, lang) {
   const p1 = data.person1.name;
   const p2 = data.person2.name;
   const from = data.from ? formatIso(`${data.from}T12:00:00`, lang) : lang === "fa" ? "ابتدا" : "the beginning";
   const to = formatIso(new Date().toISOString(), lang);
-  const debt = data.totals.p1Debt;
-  const credit = data.totals.p1Credit;
+  const debt = moneyText(data.totals.p1Debt);
+  const credit = moneyText(data.totals.p1Credit);
   const net = data.totals.netForP1;
+  const abs = moneyText(Math.abs(net));
   if (lang === "fa") {
     const balance =
       net < 0
-        ? `در مجموع ${p1} مبلغ ${Math.abs(net)} تومان بدهکار است`
+        ? `"${p1}" مبلغ ${abs} تومان به "${p2}" بدهکار است`
         : net > 0
-          ? `در مجموع ${p1} مبلغ ${net} تومان بستانکار است`
-          : `در مجموع حساب ${p1} و ${p2} صفر است`;
+          ? `"${p2}" مبلغ ${abs} تومان به "${p1}" بدهکار است`
+          : `حساب ${p1} و ${p2} صفر است`;
     return [
-      `صورتحساب ${p1} و ${p2}:`,
       `از ${from} تا ${to}`,
-      `بدهی ${p1} به ${p2}: ${debt} تومان`,
-      `طلب ${p1} از ${p2}: ${credit} تومان`,
+      `جمع بدهکاری ${p1}: ${debt} تومان`,
+      `جمع بستانکاری ${p1}: ${credit} تومان`,
       balance,
     ].join("\n");
   }
   const balance =
     net < 0
-      ? `Overall, ${p1} has a debit balance of ${Math.abs(net)} tomans`
+      ? `"${p1}" owes ${abs} tomans to "${p2}"`
       : net > 0
-        ? `Overall, ${p1} has a credit balance of ${net} tomans`
-        : `Overall, ${p1} and ${p2} are settled`;
+        ? `"${p2}" owes ${abs} tomans to "${p1}"`
+        : `${p1} and ${p2} are settled`;
   return [
-    `Account statement for ${p1} and ${p2}:`,
     `From ${from} to ${to}`,
-    `${p1}'s debt to ${p2}: ${debt} tomans`,
-    `${p1}'s credit from ${p2}: ${credit} tomans`,
+    `${p1} total debt: ${debt} tomans`,
+    `${p1} total credit: ${credit} tomans`,
     balance,
   ].join("\n");
 }

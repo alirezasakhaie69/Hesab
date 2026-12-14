@@ -34,7 +34,8 @@ function buildStatementPdf({ title, lines, rows, footerLines }) {
     doc.fontSize(9).text(headers.join("  |  "), { align: "left" });
     doc.moveDown(0.3);
     rows.forEach((r, i) => {
-      const text = [i + 1, r.item_name, r.amount, r.debtor_name, r.creditor_name, r.description || "-", r.date].join("  |  ");
+      const amt = Number(r.amount).toLocaleString("en-US", { maximumFractionDigits: 2 });
+      const text = [i + 1, r.item_name, amt, r.debtor_name, r.creditor_name, r.description || "-", r.date].join("  |  ");
       doc.text(text, { align: "left" });
     });
     doc.moveDown(0.8);

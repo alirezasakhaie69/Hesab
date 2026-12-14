@@ -34,6 +34,9 @@ const I18N = {
     bale: "شناسه بله",
     telegram: "شناسه تلگرام",
     remove: "حذف",
+    edit: "ویرایش",
+    save: "ذخیره",
+    zero: "حساب صفر است",
     createUser: "ساخت کاربر",
     role: "نقش",
     reset: "بازنشانی رمز",
@@ -46,7 +49,7 @@ const I18N = {
     cancel: "انصراف",
     pick: "انتخاب کنید",
     saved: "ذخیره شد",
-    fromStart: "از ابتدا",
+    fromStart: "ابتدا",
   },
   en: {
     brand: "Hesab",
@@ -83,6 +86,9 @@ const I18N = {
     bale: "Bale ID",
     telegram: "Telegram ID",
     remove: "Remove",
+    edit: "Edit",
+    save: "Save",
+    zero: "The balance is zero",
     createUser: "Create user",
     role: "Role",
     reset: "Reset password",
@@ -168,6 +174,20 @@ function todayParts() {
   const n = new Date();
   if (lang === "fa") return toJalaali(n.getFullYear(), n.getMonth() + 1, n.getDate());
   return { y: n.getFullYear(), m: n.getMonth() + 1, d: n.getDate() };
+}
+function setDateInputs(prefix, iso) {
+  const [gy, gm, gd] = String(iso).slice(0, 10).split("-").map(Number);
+  if (!gy || !gm || !gd) return;
+  if (lang === "fa") {
+    const j = toJalaali(gy, gm, gd);
+    $(prefix + "-y").value = j.jy;
+    $(prefix + "-m").value = j.jm;
+    $(prefix + "-d").value = j.jd;
+  } else {
+    $(prefix + "-y").value = gy;
+    $(prefix + "-m").value = gm;
+    $(prefix + "-d").value = gd;
+  }
 }
 function dateInputsToIso(prefix) {
   const y = Number($(prefix + "-y").value);
@@ -308,13 +328,21 @@ function table(cols, rowsHtml) {
   return `<div class="table-wrap"><table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rowsHtml || ""}</tbody></table></div>`;
 }
 
-function entryTable(rows) {
+function money(n) {
+  const num = Number(n);
+  if (!Number.isFinite(num)) return String(n ?? "");
+  return num.toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
+function entryTable(rows, actions) {
+  const cols = actions ? t().cols.concat("") : t().cols;
   const body = rows.map((r, i) => `<tr>
-    <td>${i + 1}</td><td>${esc(r.item_name)}</td><td>${esc(r.amount)}</td>
+    <td>${i + 1}</td><td>${esc(r.item_name)}</td><td>${esc(money(r.amount))}</td>
     <td>${esc(r.debtor_name)}</td><td>${esc(r.creditor_name)}</td>
     <td>${esc(r.description)}</td><td>${esc(formatWhen(r.created_at))}</td>
+    ${actions ? `<td class="row-actions"><button type="button" class="neon neon-cyan" data-edit-entry="${r.id}">${esc(t().edit)}</button><button type="button" class="neon neon-red" data-del-entry="${r.id}">${esc(t().del)}</button></td>` : ""}
   </tr>`).join("");
-  return table(t().cols, body);
+  return table(cols, body);
 }
 
 async function renderEntry() {
@@ -330,27 +358,52 @@ async function renderEntry() {
       <div><button class="neon neon-cyan" type="submit">${esc(t().submit)}</button></div>
       <p id="entry-msg" class="error"></p>
     </form>
-    ${entryTable(data.entries)}
+    ${entryTable(data.entries, true)}
   </section>`;
+  let editingId = 0;
+  function entryBody() {
+    return {
+      itemName: $("item-name").value,
+      amount: $("amount").value,
+      debtorId: $("debtor").value,
+      creditorId: $("creditor").value,
+      description: $("description").value,
+      createdOn: dateInputsToIso("entry"),
+    };
+  }
   $("entry-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     $("entry-msg").textContent = "";
     try {
-      await api("/api/entries", {
-        method: "POST",
-        body: JSON.stringify({
-          itemName: $("item-name").value,
-          amount: $("amount").value,
-          debtorId: $("debtor").value,
-          creditorId: $("creditor").value,
-          description: $("description").value,
-          createdOn: dateInputsToIso("entry"),
-        }),
-      });
+      if (editingId) {
+        await api("/api/entries/" + editingId, { method: "PATCH", body: JSON.stringify(entryBody()) });
+      } else {
+        await api("/api/entries", { method: "POST", body: JSON.stringify(entryBody()) });
+      }
       await renderEntry();
     } catch (err) {
       $("entry-msg").textContent = err.message;
     }
+  });
+  $("main").querySelectorAll("[data-edit-entry]").forEach((btn) => btn.onclick = () => {
+    const row = data.entries.find((r) => String(r.id) === btn.dataset.editEntry);
+    if (!row) return;
+    editingId = row.id;
+    $("item-name").value = row.item_name;
+    $("amount").value = row.amount;
+    $("debtor").value = String(row.debtor_id);
+    $("creditor").value = String(row.creditor_id);
+    $("description").value = row.description || "";
+    const iso = String(row.created_at || "").slice(0, 10);
+    if (iso) setDateInputs("entry", iso);
+    $("entry-form").querySelector("button[type=submit]").textContent = t().save;
+  });
+  $("main").querySelectorAll("[data-del-entry]").forEach((btn) => btn.onclick = async () => {
+    if (!confirm(t().del + "?")) return;
+    try {
+      await api("/api/entries/" + btn.dataset.delEntry, { method: "DELETE" });
+      await renderEntry();
+    } catch (err) { $("entry-msg").textContent = err.message; }
   });
   bindCalendars();
 }
@@ -361,12 +414,15 @@ function balanceText(data) {
   const net = data.totals.netForP1;
   const from = data.from ? formatWhen(data.from + "T12:00:00Z") : t().fromStart;
   const to = formatWhen(new Date().toISOString());
+  const debt = money(data.totals.p1Debt);
+  const credit = money(data.totals.p1Credit);
+  const abs = money(Math.abs(net));
   if (lang === "fa") {
-    const who = net < 0 ? `${p1} باید ${Math.abs(net)} تومان به ${p2} بدهد` : net > 0 ? `${p2} باید ${net} تومان به ${p1} بدهد` : "حساب صفر است";
-    return `از ${from} تا ${to}<br>جمع بدهکاری ${esc(p1)}: ${data.totals.p1Debt} تومان<br>جمع بستانکاری ${esc(p1)}: ${data.totals.p1Credit} تومان<br>${esc(who)}`;
+    const who = net < 0 ? `"${p1}" مبلغ ${abs} تومان به "${p2}" بدهکار است` : net > 0 ? `"${p2}" مبلغ ${abs} تومان به "${p1}" بدهکار است` : t().zero;
+    return `از ${esc(from)} تا ${esc(to)}<br>جمع بدهکاری ${esc(p1)}: ${esc(debt)} تومان<br>جمع بستانکاری ${esc(p1)}: ${esc(credit)} تومان<br>${esc(who)}`;
   }
-  const who = net < 0 ? `${p1} owes ${Math.abs(net)} tomans to ${p2}` : net > 0 ? `${p2} owes ${net} tomans to ${p1}` : "The balance is zero";
-  return `From ${from} to ${to}<br>${esc(p1)} total debt: ${data.totals.p1Debt} tomans<br>${esc(p1)} total credit: ${data.totals.p1Credit} tomans<br>${esc(who)}`;
+  const who = net < 0 ? `"${p1}" owes ${abs} tomans to "${p2}"` : net > 0 ? `"${p2}" owes ${abs} tomans to "${p1}"` : t().zero;
+  return `From ${esc(from)} to ${esc(to)}<br>${esc(p1)} total debt: ${esc(debt)} tomans<br>${esc(p1)} total credit: ${esc(credit)} tomans<br>${esc(who)}`;
 }
 
 async function renderInvoices() {
@@ -394,7 +450,7 @@ async function renderInvoices() {
     ${table(["#", t().person1, t().person2, t().settleDate, t().amount], archive.settlements.map((s) => `<tr>
       <td>${s.id}</td><td>${esc(s.p1_name)}</td><td>${esc(s.p2_name)}</td>
       <td>${esc(formatWhen(s.settled_on + "T12:00:00Z"))}</td>
-      <td>${esc(s.owes_amount)} ${s.owes_name ? " / " + esc(s.owes_name) : ""}</td>
+      <td>${esc(money(s.owes_amount))} ${s.owes_name ? " / " + esc(s.owes_name) : ""}</td>
     </tr>`).join(""))}
   </section>`;
 
@@ -444,22 +500,34 @@ async function renderPeople() {
       <div><label>${esc(t().name)}</label><input id="pname" required /></div>
       <div><label>${esc(t().bale)}</label><input id="pbale" /></div>
       <div><label>${esc(t().telegram)}</label><input id="ptg" /></div>
-      <div><button class="neon neon-cyan">${esc(t().addPerson)}</button></div>
+      <div><button class="neon neon-cyan" id="person-submit">${esc(t().addPerson)}</button></div>
       <p id="pmsg" class="error"></p>
     </form>
     ${table(["#", t().name, t().bale, t().telegram, ""], people.map((p) => `<tr>
       <td>${p.id}</td><td>${esc(p.name)}</td><td>${esc(p.baleId)}</td><td>${esc(p.telegramId)}</td>
-      <td><button class="neon neon-magenta" data-del="${p.id}">${esc(t().remove)}</button></td>
+      <td class="row-actions"><button type="button" class="neon neon-cyan" data-edit-person="${p.id}">${esc(t().edit)}</button><button type="button" class="neon neon-red" data-del="${p.id}">${esc(t().remove)}</button></td>
     </tr>`).join(""))}
   </section>`;
+  let editingId = 0;
   $("person-form").onsubmit = async (ev) => {
     ev.preventDefault();
+    const body = JSON.stringify({ name: $("pname").value, baleId: $("pbale").value, telegramId: $("ptg").value });
     try {
-      await api("/api/people", { method: "POST", body: JSON.stringify({ name: $("pname").value, baleId: $("pbale").value, telegramId: $("ptg").value }) });
+      if (editingId) await api("/api/people/" + editingId, { method: "PATCH", body });
+      else await api("/api/people", { method: "POST", body });
       people = (await api("/api/people")).people;
       renderPeople();
     } catch (err) { $("pmsg").textContent = err.message; }
   };
+  $("main").querySelectorAll("[data-edit-person]").forEach((btn) => btn.onclick = () => {
+    const p = people.find((x) => String(x.id) === btn.dataset.editPerson);
+    if (!p) return;
+    editingId = p.id;
+    $("pname").value = p.name;
+    $("pbale").value = p.baleId || "";
+    $("ptg").value = p.telegramId || "";
+    $("person-submit").textContent = t().save;
+  });
   $("main").querySelectorAll("[data-del]").forEach((btn) => btn.onclick = async () => {
     await api("/api/people/" + btn.dataset.del, { method: "DELETE" });
     people = (await api("/api/people")).people;
@@ -484,7 +552,7 @@ async function renderUsers() {
       <td class="row-actions">
         <button class="neon neon-amber" data-pass="${u.id}">${esc(t().reset)}</button>
         <button class="neon neon-lime" data-en="${u.id}" data-on="${u.enabled ? "1" : "0"}">${u.enabled ? esc(t().disable) : esc(t().enable)}</button>
-        <button class="neon neon-magenta" data-user-del="${u.id}">${esc(t().del)}</button>
+        <button class="neon neon-red" data-user-del="${u.id}">${esc(t().del)}</button>
       </td>
     </tr>`).join(""))}
   </section>`;

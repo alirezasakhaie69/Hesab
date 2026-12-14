@@ -26,7 +26,7 @@ class SqliteSessionStore extends session.Store {
   }
   set(sid, sess, cb) {
     try {
-      const expire = Date.now() + (sess.cookie?.originalMaxAge || 1000 * 60 * 60 * 12);
+      const expire = Date.now() + (sess.cookie?.originalMaxAge || 1000 * 60 * 60 * 3);
       db.prepare(
         "INSERT INTO sessions (sid, sess, expire) VALUES (?, ?, ?) ON CONFLICT(sid) DO UPDATE SET sess = excluded.sess, expire = excluded.expire"
       ).run(sid, JSON.stringify(sess), expire);
@@ -56,7 +56,7 @@ app.use(
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.TRUST_PROXY === "1" ? "auto" : false,
-      maxAge: 1000 * 60 * 60 * 12,
+      maxAge: 1000 * 60 * 60 * 3,
     },
   })
 );

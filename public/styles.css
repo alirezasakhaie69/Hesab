@@ -182,6 +182,8 @@ th { position: sticky; top: 0; background: #151b2d; }
 .send-pairs { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 td.row-actions, td .row-actions { flex-wrap: nowrap; justify-content: center; }
 td.row-actions .neon, td .row-actions .neon { padding: 2px 8px; font-size: 0.75rem; white-space: nowrap; }
+.pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 12px 0 4px; }
+.pager .neon:disabled { opacity: 0.4; }
 .row-actions input, .date-row input { width: auto; field-sizing: content; }
 .date-row { display: flex; gap: 6px; align-items: center; }
 .cal-btn { padding: 2px 8px; line-height: 1; }

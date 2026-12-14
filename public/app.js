@@ -43,6 +43,11 @@ const I18N = {
     disable: "غیرفعال",
     enable: "فعال",
     del: "حذف",
+    confirmDelete: "این مورد حذف شود؟",
+    search: "جستجو",
+    prev: "قبلی",
+    next: "بعدی",
+    page: "صفحه",
     setup: "فعال‌سازی Authenticator",
     authOff: "غیرفعال کردن Authenticator",
     authOffHint: "برای خاموش کردن، کد فعلی Authenticator را وارد کنید.",
@@ -96,6 +101,11 @@ const I18N = {
     disable: "Disable",
     enable: "Enable",
     del: "Delete",
+    confirmDelete: "Delete this item?",
+    search: "Search",
+    prev: "Previous",
+    next: "Next",
+    page: "Page",
     setup: "Set up Authenticator",
     authOff: "Turn off Authenticator",
     authOffHint: "Enter the current Authenticator code to turn it off.",
@@ -111,6 +121,12 @@ let lang = localStorage.getItem("hesab-lang") || "fa";
 let me = null;
 let people = [];
 let tab = "entry";
+let entrySearch = "";
+let entryPage = 1;
+
+function confirmDelete() {
+  return confirm(t().confirmDelete);
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -347,10 +363,10 @@ function money(n) {
   return num.toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
-function entryTable(rows, actions) {
+function entryTable(rows, actions, start = 0) {
   const cols = actions ? t().cols.concat("") : t().cols;
   const body = rows.map((r, i) => `<tr>
-    <td>${i + 1}</td><td>${esc(r.item_name)}</td><td>${esc(money(r.amount))}</td>
+    <td>${start + i + 1}</td><td>${esc(r.item_name)}</td><td>${esc(money(r.amount))}</td>
     <td>${esc(r.debtor_name)}</td><td>${esc(r.creditor_name)}</td>
     <td>${esc(r.description)}</td><td>${esc(formatWhen(r.created_at))}</td>
     ${actions ? `<td class="row-actions"><button type="button" class="neon neon-cyan" data-edit-entry="${r.id}">${esc(t().edit)}</button><button type="button" class="neon neon-red" data-del-entry="${r.id}">${esc(t().del)}</button></td>` : ""}
@@ -358,8 +374,15 @@ function entryTable(rows, actions) {
   return table(cols, body);
 }
 
+function matchEntry(r, q) {
+  if (!q) return true;
+  const blob = [r.item_name, money(r.amount), r.debtor_name, r.creditor_name, r.description, formatWhen(r.created_at)].join(" ").toLowerCase();
+  return blob.includes(q);
+}
+
 async function renderEntry() {
   const data = await api("/api/entries");
+  const newestFirst = [...data.entries].sort((a, b) => b.id - a.id);
   $("main").innerHTML = `<section class="panel">
     <form id="entry-form" class="card grid-form">
       <div><label>${esc(t().item)}</label><input id="item-name" required /></div>
@@ -371,9 +394,56 @@ async function renderEntry() {
       <div><button class="neon neon-cyan" type="submit">${esc(t().submit)}</button></div>
       <p id="entry-msg" class="error"></p>
     </form>
-    ${entryTable(data.entries, true)}
+    <form class="card grid-form" id="entry-search-form">
+      <div><label>${esc(t().search)}</label><input id="entry-search" value="${esc(entrySearch)}" /></div>
+    </form>
+    <div id="entry-list"></div>
   </section>`;
+  function paintList() {
+    const q = entrySearch.trim().toLowerCase();
+    const rows = newestFirst.filter((r) => matchEntry(r, q));
+    const pages = Math.max(1, Math.ceil(rows.length / 10));
+    if (entryPage > pages) entryPage = pages;
+    if (entryPage < 1) entryPage = 1;
+    const start = (entryPage - 1) * 10;
+    const slice = rows.slice(start, start + 10);
+    $("entry-list").innerHTML = `${entryTable(slice, true, start)}
+      <div class="pager">
+        <button type="button" class="neon neon-cyan" id="entry-prev" ${entryPage <= 1 ? "disabled" : ""}>${esc(t().prev)}</button>
+        <span>${esc(t().page)} ${entryPage} / ${pages}</span>
+        <button type="button" class="neon neon-cyan" id="entry-next" ${entryPage >= pages ? "disabled" : ""}>${esc(t().next)}</button>
+      </div>`;
+    $("entry-prev").onclick = () => { entryPage -= 1; paintList(); };
+    $("entry-next").onclick = () => { entryPage += 1; paintList(); };
+    $("main").querySelectorAll("[data-edit-entry]").forEach((btn) => btn.onclick = () => {
+      const row = newestFirst.find((r) => String(r.id) === btn.dataset.editEntry);
+      if (!row) return;
+      editingId = row.id;
+      $("item-name").value = row.item_name;
+      $("amount").value = row.amount;
+      $("debtor").value = String(row.debtor_id);
+      $("creditor").value = String(row.creditor_id);
+      $("description").value = row.description || "";
+      const iso = String(row.created_at || "").slice(0, 10);
+      if (iso) setDateInputs("entry", iso);
+      $("entry-form").querySelector("button[type=submit]").textContent = t().save;
+    });
+    $("main").querySelectorAll("[data-del-entry]").forEach((btn) => btn.onclick = async () => {
+      if (!confirmDelete()) return;
+      try {
+        await api("/api/entries/" + btn.dataset.delEntry, { method: "DELETE" });
+        await renderEntry();
+      } catch (err) { $("entry-msg").textContent = err.message; }
+    });
+  }
   let editingId = 0;
+  paintList();
+  $("entry-search-form").addEventListener("submit", (ev) => ev.preventDefault());
+  $("entry-search").addEventListener("input", () => {
+    entrySearch = $("entry-search").value;
+    entryPage = 1;
+    paintList();
+  });
   function entryBody() {
     return {
       itemName: $("item-name").value,
@@ -392,31 +462,12 @@ async function renderEntry() {
         await api("/api/entries/" + editingId, { method: "PATCH", body: JSON.stringify(entryBody()) });
       } else {
         await api("/api/entries", { method: "POST", body: JSON.stringify(entryBody()) });
+        entryPage = 1;
       }
       await renderEntry();
     } catch (err) {
       $("entry-msg").textContent = err.message;
     }
-  });
-  $("main").querySelectorAll("[data-edit-entry]").forEach((btn) => btn.onclick = () => {
-    const row = data.entries.find((r) => String(r.id) === btn.dataset.editEntry);
-    if (!row) return;
-    editingId = row.id;
-    $("item-name").value = row.item_name;
-    $("amount").value = row.amount;
-    $("debtor").value = String(row.debtor_id);
-    $("creditor").value = String(row.creditor_id);
-    $("description").value = row.description || "";
-    const iso = String(row.created_at || "").slice(0, 10);
-    if (iso) setDateInputs("entry", iso);
-    $("entry-form").querySelector("button[type=submit]").textContent = t().save;
-  });
-  $("main").querySelectorAll("[data-del-entry]").forEach((btn) => btn.onclick = async () => {
-    if (!confirm(t().del + "?")) return;
-    try {
-      await api("/api/entries/" + btn.dataset.delEntry, { method: "DELETE" });
-      await renderEntry();
-    } catch (err) { $("entry-msg").textContent = err.message; }
   });
   bindCalendars();
 }
@@ -542,6 +593,7 @@ async function renderPeople() {
     $("person-submit").textContent = t().save;
   });
   $("main").querySelectorAll("[data-del]").forEach((btn) => btn.onclick = async () => {
+    if (!confirmDelete()) return;
     await api("/api/people/" + btn.dataset.del, { method: "DELETE" });
     people = (await api("/api/people")).people;
     renderPeople();
@@ -609,7 +661,7 @@ async function renderUsers() {
     renderUsers();
   });
   $("main").querySelectorAll("[data-user-del]").forEach((btn) => btn.onclick = async () => {
-    if (!confirm("Delete?")) return;
+    if (!confirmDelete()) return;
     try { await api("/api/users/" + btn.dataset.userDel, { method: "DELETE" }); renderUsers(); }
     catch (err) { $("umsg").textContent = err.message; }
   });

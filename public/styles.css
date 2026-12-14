@@ -200,8 +200,54 @@ td .row-actions .neon { padding: 2px 8px; font-size: 0.8rem; white-space: nowrap
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
 .cal-wd { opacity: 0.7; font-size: 12px; }
 @media (max-width: 720px) {
-  .span-2 { grid-column: auto; }
-  .topbar { align-items: stretch; }
+  body { font-size: 14px; }
+  .login-card { margin: 3vh auto; padding: 16px; }
+  .login-card input { width: 100%; field-sizing: fixed; }
+  .topbar, .tabs { margin: 8px; padding: 8px; gap: 6px; }
+  main { padding: 0 8px 20px; }
+  .brand { font-size: 1.05rem; }
+  .tab, .neon { padding: 4px 10px; font-size: 0.82rem; }
+  .grid-form, .filters { padding: 10px; gap: 8px; }
+  .grid-form > div, .filters > div { flex: 1 1 calc(50% - 8px); min-width: 0; }
+  .grid-form input, .grid-form select, .grid-form textarea,
+  .filters input, .filters select { width: 100%; field-sizing: fixed; min-width: 0; }
+  .date-row { flex-wrap: wrap; max-width: 100%; }
+  .span-2 { flex-basis: 100%; }
+  .table-wrap { overflow: visible; border: 0; }
+  table { min-width: 0; background: transparent; }
+  thead { display: none; }
+  tbody tr {
+    display: block;
+    margin-bottom: 10px;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: rgba(8, 12, 22, 0.55);
+  }
+  th, td {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 6px 2px;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  td:last-child { border-bottom: 0; }
+  td::before {
+    content: attr(data-label);
+    flex: 0 0 38%;
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 0.75rem;
+  }
+  td[data-label=""]::before { content: none; }
+  td[data-label=""] { justify-content: flex-end; }
+  td .row-actions, td.row-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .send-pairs, .send-pairs .row-actions { width: 100%; }
+  .cal-pop { max-width: calc(100vw - 16px); }
 }
 @media (min-width: 900px) {
   .topbar, main {

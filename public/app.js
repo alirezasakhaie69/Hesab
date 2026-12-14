@@ -330,6 +330,17 @@ function table(cols, rowsHtml) {
   return `<div class="table-wrap"><table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rowsHtml || ""}</tbody></table></div>`;
 }
 
+function fitTables(root = document) {
+  root.querySelectorAll("table").forEach((el) => {
+    const labels = [...el.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+    el.querySelectorAll("tbody tr").forEach((tr) => {
+      [...tr.children].forEach((td, i) => { td.dataset.label = labels[i] || ""; });
+    });
+  });
+}
+
+new MutationObserver(() => fitTables(document.getElementById("main"))).observe(document.getElementById("main"), { childList: true, subtree: true });
+
 function money(n) {
   const num = Number(n);
   if (!Number.isFinite(num)) return String(n ?? "");

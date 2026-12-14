@@ -175,12 +175,7 @@ app.post("/api/totp/disable", requireUser, (req, res) => {
 app.get("/api/people", requireUser, (req, res) => {
   const rows = db.prepare("SELECT * FROM people WHERE active = 1 ORDER BY name COLLATE NOCASE").all();
   res.json({
-    people: rows.map((p) => ({
-      id: p.id,
-      name: p.name,
-      baleId: p.bale_id,
-      telegramId: p.telegram_id,
-    })),
+    people: rows.map((p) => ({ id: p.id, name: p.name })),
   });
 });
 
@@ -189,8 +184,8 @@ app.post("/api/people", requireUser, requireAdmin, (req, res) => {
   if (!name) return res.status(400).json({ error: "Name is required" });
   try {
     const info = db
-      .prepare("INSERT INTO people (name, bale_id, telegram_id) VALUES (?, ?, ?)")
-      .run(name, cleanId(req.body.baleId), cleanId(req.body.telegramId));
+      .prepare("INSERT INTO people (name) VALUES (?)")
+      .run(name);
     res.json({ id: info.lastInsertRowid });
   } catch (err) {
     res.status(400).json({ error: "That person already exists" });
@@ -217,8 +212,7 @@ app.patch("/api/people/:id", requireUser, requireAdmin, (req, res) => {
   const row = db.prepare("SELECT id FROM people WHERE id = ? AND active = 1").get(id);
   if (!row) return res.status(404).json({ error: "Person not found" });
   try {
-    db.prepare("UPDATE people SET name = ?, bale_id = ?, telegram_id = ? WHERE id = ?")
-      .run(name, cleanId(req.body.baleId), cleanId(req.body.telegramId), id);
+    db.prepare("UPDATE people SET name = ? WHERE id = ?").run(name, id);
     res.json({ ok: true });
   } catch (err) {
     res.status(400).json({ error: "That person already exists" });
@@ -422,11 +416,9 @@ function summaryMessage(data, lang) {
   return `${title}\n${rule}\n${body}`;
 }
 
-function recipientIds(data, user, field) {
-  const ids = [data.person1[field], data.person2[field], user[field]]
-    .map((v) => String(v || "").trim())
-    .filter(Boolean);
-  return [...new Set(ids)];
+function recipientIds(user, field) {
+  const id = String(user[field] || "").trim();
+  return id ? [id] : [];
 }
 
 app.post("/api/send-summary", requireUser, async (req, res) => {
@@ -438,7 +430,7 @@ app.post("/api/send-summary", requireUser, async (req, res) => {
   const data = statement(Number(req.body.person1), Number(req.body.person2));
   if (!data) return res.status(404).json({ error: "Person not found" });
   const field = channel === "bale" ? "bale_id" : "telegram_id";
-  const ids = recipientIds(data, req.user, field);
+  const ids = recipientIds(req.user, field);
   if (!ids.length) return res.status(400).json({ error: "No chat id is saved for this channel" });
   const text = summaryMessage(data, req.body.lang === "en" ? "en" : "fa");
   const errors = [];
@@ -462,7 +454,7 @@ app.post("/api/send-pdf", requireUser, async (req, res) => {
   const data = statement(Number(req.body.person1), Number(req.body.person2));
   if (!data) return res.status(404).json({ error: "Person not found" });
   const field = channel === "bale" ? "bale_id" : "telegram_id";
-  const ids = recipientIds(data, req.user, field);
+  const ids = recipientIds(req.user, field);
   if (!ids.length) return res.status(400).json({ error: "No chat id is saved for this channel" });
   const text = summaryMessage(data, lang);
   const headers = lang === "fa"
@@ -535,6 +527,12 @@ app.patch("/api/users/:id", requireUser, requireAdmin, (req, res) => {
   if (req.body.enabled !== undefined) {
     if (id === req.user.id && !req.body.enabled) return res.status(400).json({ error: "You cannot disable yourself" });
     db.prepare("UPDATE users SET enabled = ? WHERE id = ?").run(req.body.enabled ? 1 : 0, id);
+  }
+  if (req.body.role === "admin" || req.body.role === "user") {
+    if (id === req.user.id && req.body.role !== "admin") {
+      return res.status(400).json({ error: "You cannot remove your own admin role" });
+    }
+    db.prepare("UPDATE users SET role = ? WHERE id = ?").run(req.body.role, id);
   }
   if (req.body.baleId !== undefined || req.body.telegramId !== undefined) {
     db.prepare("UPDATE users SET bale_id = ?, telegram_id = ? WHERE id = ?").run(

@@ -441,14 +441,14 @@ async function renderInvoices() {
       <div><label>${esc(t().note)}</label><input id="settle-note" /></div>
       <div><button class="neon neon-amber" type="submit">${esc(t().settle)}</button></div>
       <div class="send-pairs">
-        <div class="row-actions">
+        ${me.baleId ? `<div class="row-actions">
           <button type="button" class="neon neon-teal" id="send-bale">${esc(t().sendBale)}</button>
           <button type="button" class="neon neon-yellow" id="pdf-bale">${esc(t().pdfBale)}</button>
-        </div>
-        <div class="row-actions">
+        </div>` : ""}
+        ${me.telegramId ? `<div class="row-actions">
           <button type="button" class="neon neon-teal" id="send-tg">${esc(t().sendTelegram)}</button>
           <button type="button" class="neon neon-yellow" id="pdf-tg">${esc(t().pdfTelegram)}</button>
-        </div>
+        </div>` : ""}
       </div>
       <p id="inv-msg" class="error"></p>
     </form>
@@ -493,10 +493,10 @@ async function renderInvoices() {
       $("inv-msg").textContent = t().sent + (result.errors?.length ? " / " + result.errors.join(" | ") : "");
     } catch (err) { $("inv-msg").textContent = err.message; }
   }
-  $("send-bale").onclick = () => send("text", "bale");
-  $("send-tg").onclick = () => send("text", "telegram");
-  $("pdf-bale").onclick = () => send("pdf", "bale");
-  $("pdf-tg").onclick = () => send("pdf", "telegram");
+  if ($("send-bale")) $("send-bale").onclick = () => send("text", "bale");
+  if ($("send-tg")) $("send-tg").onclick = () => send("text", "telegram");
+  if ($("pdf-bale")) $("pdf-bale").onclick = () => send("pdf", "bale");
+  if ($("pdf-tg")) $("pdf-tg").onclick = () => send("pdf", "telegram");
   bindCalendars();
 }
 
@@ -504,20 +504,18 @@ async function renderPeople() {
   $("main").innerHTML = `<section class="panel">
     <form id="person-form" class="card grid-form">
       <div><label>${esc(t().name)}</label><input id="pname" required /></div>
-      <div><label>${esc(t().bale)}</label><input id="pbale" /></div>
-      <div><label>${esc(t().telegram)}</label><input id="ptg" /></div>
       <div><button class="neon neon-cyan" id="person-submit">${esc(t().addPerson)}</button></div>
       <p id="pmsg" class="error"></p>
     </form>
-    ${table(["#", t().name, t().bale, t().telegram, ""], people.map((p) => `<tr>
-      <td>${p.id}</td><td>${esc(p.name)}</td><td>${esc(p.baleId)}</td><td>${esc(p.telegramId)}</td>
+    ${table(["#", t().name, ""], people.map((p) => `<tr>
+      <td>${p.id}</td><td>${esc(p.name)}</td>
       <td class="row-actions"><button type="button" class="neon neon-cyan" data-edit-person="${p.id}">${esc(t().edit)}</button><button type="button" class="neon neon-red" data-del="${p.id}">${esc(t().remove)}</button></td>
     </tr>`).join(""))}
   </section>`;
   let editingId = 0;
   $("person-form").onsubmit = async (ev) => {
     ev.preventDefault();
-    const body = JSON.stringify({ name: $("pname").value, baleId: $("pbale").value, telegramId: $("ptg").value });
+    const body = JSON.stringify({ name: $("pname").value });
     try {
       if (editingId) await api("/api/people/" + editingId, { method: "PATCH", body });
       else await api("/api/people", { method: "POST", body });
@@ -530,8 +528,6 @@ async function renderPeople() {
     if (!p) return;
     editingId = p.id;
     $("pname").value = p.name;
-    $("pbale").value = p.baleId || "";
-    $("ptg").value = p.telegramId || "";
     $("person-submit").textContent = t().save;
   });
   $("main").querySelectorAll("[data-del]").forEach((btn) => btn.onclick = async () => {
@@ -550,25 +546,47 @@ async function renderUsers() {
       <div><label>${esc(t().role)}</label><select id="nr"><option value="user">User</option><option value="admin">Admin</option></select></div>
       <div><label>${esc(t().bale)}</label><input id="nb" /></div>
       <div><label>${esc(t().telegram)}</label><input id="nt" /></div>
-      <div><button class="neon neon-cyan">${esc(t().createUser)}</button></div>
+      <div><button class="neon neon-cyan" id="user-submit">${esc(t().createUser)}</button></div>
       <p id="umsg" class="error"></p>
     </form>
     ${table([t().user, t().role, t().bale, t().telegram, ""], data.users.map((u) => `<tr>
       <td>${esc(u.username)}</td><td>${esc(u.role)}</td><td>${esc(u.baleId)}</td><td>${esc(u.telegramId)}</td>
       <td class="row-actions">
+        <button type="button" class="neon neon-cyan" data-edit-user="${u.id}">${esc(t().edit)}</button>
         <button class="neon neon-amber" data-pass="${u.id}">${esc(t().reset)}</button>
         <button class="neon neon-lime" data-en="${u.id}" data-on="${u.enabled ? "1" : "0"}">${u.enabled ? esc(t().disable) : esc(t().enable)}</button>
         <button class="neon neon-red" data-user-del="${u.id}">${esc(t().del)}</button>
       </td>
     </tr>`).join(""))}
   </section>`;
+  let editingId = 0;
   $("user-form").onsubmit = async (ev) => {
     ev.preventDefault();
+    const body = { role: $("nr").value, baleId: $("nb").value, telegramId: $("nt").value };
+    if ($("np").value) body.password = $("np").value;
     try {
-      await api("/api/users", { method: "POST", body: JSON.stringify({ username: $("nu").value, password: $("np").value, role: $("nr").value, baleId: $("nb").value, telegramId: $("nt").value }) });
+      if (editingId) {
+        await api("/api/users/" + editingId, { method: "PATCH", body: JSON.stringify(body) });
+        if (me && me.id === editingId) me = (await api("/api/me")).user;
+      } else {
+        await api("/api/users", { method: "POST", body: JSON.stringify({ ...body, username: $("nu").value, password: $("np").value }) });
+      }
       renderUsers();
     } catch (err) { $("umsg").textContent = err.message; }
   };
+  $("main").querySelectorAll("[data-edit-user]").forEach((btn) => btn.onclick = () => {
+    const u = data.users.find((x) => String(x.id) === btn.dataset.editUser);
+    if (!u) return;
+    editingId = u.id;
+    $("nu").value = u.username;
+    $("nu").readOnly = true;
+    $("np").value = "";
+    $("np").required = false;
+    $("nr").value = u.role;
+    $("nb").value = u.baleId || "";
+    $("nt").value = u.telegramId || "";
+    $("user-submit").textContent = t().save;
+  });
   $("main").querySelectorAll("[data-pass]").forEach((btn) => btn.onclick = async () => {
     const password = prompt(t().pass);
     if (!password) return;
@@ -595,7 +613,7 @@ async function renderSettings() {
       <div><button class="neon neon-cyan" type="submit">Save settings</button></div>
       <p id="smsg" class="error"></p>
       <div class="span-2">
-        <p>These tokens are stored in the database and can be changed here. Chat IDs belong on each user and each person.</p>
+        <p>These tokens are stored in the database and can be changed here. Chat IDs belong on each user. Summaries are sent only to the logged-in user.</p>
         <p>Google Authenticator and Bitwarden both understand the same 6-digit TOTP code. Each user turns it on or off with the Authenticator button. It is optional.</p>
       </div>
     </form>

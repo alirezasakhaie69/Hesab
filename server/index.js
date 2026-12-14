@@ -410,6 +410,18 @@ function messageText(data, lang) {
   ].join("\n");
 }
 
+function summaryMessage(data, lang) {
+  const p1 = data.person1.name;
+  const p2 = data.person2.name;
+  const rtl = lang === "fa" ? "\u200F" : "";
+  const title = lang === "fa"
+    ? `${rtl}خلاصه حساب "${p1}" و "${p2}"`
+    : `Account summary "${p1}" and "${p2}"`;
+  const rule = `${rtl}----------------------------`;
+  const body = messageText(data, lang).split("\n").map((line) => rtl + line).join("\n");
+  return `${title}\n${rule}\n${body}`;
+}
+
 function recipientIds(data, user, field) {
   const ids = [data.person1[field], data.person2[field], user[field]]
     .map((v) => String(v || "").trim())
@@ -428,7 +440,7 @@ app.post("/api/send-summary", requireUser, async (req, res) => {
   const field = channel === "bale" ? "bale_id" : "telegram_id";
   const ids = recipientIds(data, req.user, field);
   if (!ids.length) return res.status(400).json({ error: "No chat id is saved for this channel" });
-  const text = messageText(data, req.body.lang === "en" ? "en" : "fa");
+  const text = summaryMessage(data, req.body.lang === "en" ? "en" : "fa");
   const errors = [];
   for (const id of ids) {
     try {
@@ -452,21 +464,29 @@ app.post("/api/send-pdf", requireUser, async (req, res) => {
   const field = channel === "bale" ? "bale_id" : "telegram_id";
   const ids = recipientIds(data, req.user, field);
   if (!ids.length) return res.status(400).json({ error: "No chat id is saved for this channel" });
-  const text = messageText(data, lang);
+  const text = summaryMessage(data, lang);
+  const headers = lang === "fa"
+    ? ["ردیف", "نام مورد", "مبلغ", "بدهکار", "بستانکار", "توضیح", "تاریخ"]
+    : ["Row", "Item", "Amount", "Debtor", "Creditor", "Description", "Date"];
   const pdf = await buildStatementPdf({
     title: lang === "fa" ? "صورتحساب تفصیلی" : "Detailed account statement",
     lines: text.split("\n"),
-    rows: data.rows.map((r) => ({
-      ...r,
-      amount: r.amount,
+    headers,
+    rtl: lang === "fa",
+    rows: data.rows.map((r, i) => ({
+      n: i + 1,
+      item: r.item_name,
+      amount: Number(r.amount).toLocaleString("en-US", { maximumFractionDigits: 2 }),
+      debtor: r.debtor_name,
+      creditor: r.creditor_name,
+      description: r.description || "-",
       date: formatIso(r.created_at.replace(" ", "T") + "Z", lang),
     })),
-    footerLines: text.split("\n").slice(-3),
   });
   const errors = [];
   for (const id of ids) {
     try {
-      await sendPdf(channel, token, id, "statement.pdf", pdf, text.split("\n")[0]);
+      await sendPdf(channel, token, id, "statement.pdf", pdf, text.slice(0, 1000));
     } catch (err) {
       errors.push(`${id}: ${err.message}`);
     }

@@ -49,6 +49,7 @@ const I18N = {
     cancel: "انصراف",
     pick: "انتخاب کنید",
     saved: "ذخیره شد",
+    sent: "ارسال شد",
     fromStart: "ابتدا",
   },
   en: {
@@ -101,6 +102,7 @@ const I18N = {
     cancel: "Cancel",
     pick: "Select",
     saved: "Saved",
+    sent: "Sent",
     fromStart: "the beginning",
   },
 };
@@ -438,11 +440,15 @@ async function renderInvoices() {
       ${dateField("set", t().settleDate)}
       <div><label>${esc(t().note)}</label><input id="settle-note" /></div>
       <div><button class="neon neon-amber" type="submit">${esc(t().settle)}</button></div>
-      <div class="row-actions">
-        <button type="button" class="neon neon-teal" id="send-bale">${esc(t().sendBale)}</button>
-        <button type="button" class="neon neon-teal" id="send-tg">${esc(t().sendTelegram)}</button>
-        <button type="button" class="neon neon-yellow" id="pdf-bale">${esc(t().pdfBale)}</button>
-        <button type="button" class="neon neon-yellow" id="pdf-tg">${esc(t().pdfTelegram)}</button>
+      <div class="send-pairs">
+        <div class="row-actions">
+          <button type="button" class="neon neon-teal" id="send-bale">${esc(t().sendBale)}</button>
+          <button type="button" class="neon neon-yellow" id="pdf-bale">${esc(t().pdfBale)}</button>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="neon neon-teal" id="send-tg">${esc(t().sendTelegram)}</button>
+          <button type="button" class="neon neon-yellow" id="pdf-tg">${esc(t().pdfTelegram)}</button>
+        </div>
       </div>
       <p id="inv-msg" class="error"></p>
     </form>
@@ -484,7 +490,7 @@ async function renderInvoices() {
       const path = kind === "pdf" ? "/api/send-pdf" : "/api/send-summary";
       const result = await api(path, { method: "POST", body: JSON.stringify({ ...pair, channel, lang }) });
       $("inv-msg").className = "ok";
-      $("inv-msg").textContent = t().saved + (result.errors?.length ? " / " + result.errors.join(" | ") : "");
+      $("inv-msg").textContent = t().sent + (result.errors?.length ? " / " + result.errors.join(" | ") : "");
     } catch (err) { $("inv-msg").textContent = err.message; }
   }
   $("send-bale").onclick = () => send("text", "bale");

@@ -173,6 +173,7 @@ th { position: sticky; top: 0; background: #151b2d; }
 .modal-card img { width: min(260px, 100%); margin: 0 auto; background: white; border-radius: 12px; }
 .settings-box { direction: ltr; text-align: left; }
 .row-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: flex-start; }
+.send-pairs { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 td .row-actions { flex-wrap: nowrap; justify-content: center; }
 td .row-actions .neon { padding: 2px 8px; font-size: 0.8rem; white-space: nowrap; }
 .row-actions input, .date-row input { width: auto; field-sizing: content; }

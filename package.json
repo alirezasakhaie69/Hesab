@@ -5,11 +5,10 @@
   "description": "Bilingual person-to-person account ledger",
   "main": "server/index.js",
   "scripts": {
-    "start": "node server/index.js"
+    "start": "node --experimental-sqlite server/index.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
-    "better-sqlite3": "^11.8.1",
     "express": "^4.21.2",
     "express-session": "^1.18.1",
     "otpauth": "^9.3.6",

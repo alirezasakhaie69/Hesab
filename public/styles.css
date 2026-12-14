@@ -181,7 +181,7 @@ th { position: sticky; top: 0; background: #151b2d; }
 .row-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: flex-start; }
 .send-pairs { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 td.row-actions, td .row-actions { flex-wrap: nowrap; justify-content: center; }
-td.row-actions .neon, td .row-actions .neon { padding: 1.5px 6px; font-size: 0.6rem; white-space: nowrap; }
+td.row-actions .neon, td .row-actions .neon { padding: 2px 8px; font-size: 0.75rem; white-space: nowrap; }
 .row-actions input, .date-row input { width: auto; field-sizing: content; }
 .date-row { display: flex; gap: 6px; align-items: center; }
 .cal-btn { padding: 2px 8px; line-height: 1; }
@@ -217,7 +217,10 @@ td.row-actions .neon, td .row-actions .neon { padding: 1.5px 6px; font-size: 0.6
   .grid-form > div, .filters > div { flex: 1 1 calc(50% - 8px); min-width: 0; }
   .grid-form input, .grid-form select, .grid-form textarea,
   .filters input, .filters select { width: 100%; field-sizing: fixed; min-width: 0; }
-  .date-row { flex-wrap: wrap; max-width: 100%; }
+  .date-row { flex-wrap: nowrap; max-width: 100%; gap: 4px; }
+  .grid-form .date-row input, .filters .date-row input, .date-row input {
+    width: 3.1rem; min-width: 0; field-sizing: fixed; padding: 4px 2px; font-size: 0.8rem; text-align: center;
+  }
   .span-2 { flex-basis: 100%; }
   .table-wrap { overflow: hidden; }
   table { min-width: 0; width: 100%; table-layout: fixed; font-size: 0.68rem; }
@@ -229,7 +232,7 @@ td.row-actions .neon, td .row-actions .neon { padding: 1.5px 6px; font-size: 0.6
     white-space: normal;
     hyphens: auto;
   }
-  td.row-actions .neon, td .row-actions .neon { padding: 1px 3px; font-size: 0.49rem; white-space: normal; }
+  td.row-actions .neon, td .row-actions .neon { padding: 2px 4px; font-size: 0.61rem; white-space: normal; }
   .send-pairs, .send-pairs .row-actions { width: 100%; }
   .cal-pop { max-width: calc(100vw - 16px); }
 }

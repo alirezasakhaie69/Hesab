@@ -1,0 +1,14 @@
+services:
+  hesab:
+    build: .
+    container_name: hesab
+    restart: unless-stopped
+    ports:
+      - "3434:3434"
+    environment:
+      PORT: "3434"
+      TRUST_PROXY: "1"
+      DATA_DIR: "/app/data"
+      SESSION_SECRET: "${SESSION_SECRET:-change-this-session-secret}"
+    volumes:
+      - ./data:/app/data

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>حساب</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="login-view" class="screen">
+    <form id="login-form" class="card login-card">
+      <h1 id="login-title">ورود</h1>
+      <label id="lbl-user">نام کاربری</label>
+      <input id="login-username" autocomplete="username" required />
+      <label id="lbl-pass">رمز عبور</label>
+      <input id="login-password" type="password" autocomplete="current-password" required />
+      <label id="lbl-code">کد Authenticator (اگر فعال است)</label>
+      <input id="login-code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" />
+      <button class="neon neon-cyan" type="submit" id="login-btn">ورود</button>
+      <p id="login-error" class="error"></p>
+    </form>
+  </div>
+
+  <div id="app-view" class="screen hidden">
+    <header class="topbar glass-white">
+      <div class="brand" id="brand">حساب</div>
+      <div class="top-actions">
+        <button type="button" id="lang-btn" class="neon neon-lime">English</button>
+        <span id="who"></span>
+        <button type="button" id="logout-btn" class="neon neon-magenta">خروج</button>
+      </div>
+    </header>
+    <nav id="tabs" class="tabs glass-white"></nav>
+    <main id="main"></main>
+  </div>
+
+  <div id="modal" class="modal hidden">
+    <div class="card modal-card">
+      <h2 id="modal-title">Authenticator</h2>
+      <p id="modal-text"></p>
+      <img id="modal-qr" alt="QR code" />
+      <p id="modal-secret" class="secret"></p>
+      <input id="modal-code" inputmode="numeric" placeholder="123456" />
+      <button type="button" id="modal-ok" class="neon neon-cyan">Confirm</button>
+      <p id="modal-error" class="error"></p>
+    </div>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

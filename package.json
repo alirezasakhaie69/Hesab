@@ -1,0 +1,19 @@
+{
+  "name": "hesab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bilingual person-to-person account ledger",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.8.1",
+    "express": "^4.21.2",
+    "express-session": "^1.18.1",
+    "otpauth": "^9.3.6",
+    "pdfkit": "^0.16.0",
+    "qrcode": "^1.5.4"
+  }
+}

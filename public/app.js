@@ -1,0 +1,503 @@
+const I18N = {
+  fa: {
+    brand: "حساب",
+    loginTitle: "ورود",
+    user: "نام کاربری",
+    pass: "رمز عبور",
+    code: "کد Authenticator (اگر فعال است)",
+    login: "ورود",
+    logout: "خروج",
+    lang: "English",
+    tabs: { entry: "ثبت داده", invoices: "صورتحساب", people: "افراد", users: "کاربران", settings: "Settings" },
+    item: "نام مورد",
+    amount: "مبلغ (تومان)",
+    debtor: "بدهکار",
+    creditor: "بستانکار",
+    description: "توضیح",
+    submit: "ثبت",
+    person1: "شخص ۱",
+    person2: "شخص ۲",
+    show: "نمایش صورتحساب",
+    settle: "ثبت تسویه",
+    settleDate: "تاریخ تسویه",
+    note: "یادداشت",
+    sendBale: "ارسال خلاصه در بله",
+    sendTelegram: "ارسال خلاصه در تلگرام",
+    pdfBale: "ارسال PDF در بله",
+    pdfTelegram: "ارسال PDF در تلگرام",
+    archive: "بایگانی تسویه‌ها",
+    cols: ["ردیف", "نام مورد", "مبلغ", "بدهکار", "بستانکار", "توضیح", "تاریخ"],
+    addPerson: "افزودن فرد",
+    name: "نام",
+    bale: "شناسه بله",
+    telegram: "شناسه تلگرام",
+    remove: "حذف",
+    createUser: "ساخت کاربر",
+    role: "نقش",
+    reset: "بازنشانی رمز",
+    disable: "غیرفعال",
+    enable: "فعال",
+    del: "حذف",
+    setup: "فعال‌سازی Authenticator",
+    pick: "انتخاب کنید",
+    saved: "ذخیره شد",
+    fromStart: "از ابتدا",
+  },
+  en: {
+    brand: "Hesab",
+    loginTitle: "Sign in",
+    user: "Username",
+    pass: "Password",
+    code: "Authenticator code (if enabled)",
+    login: "Sign in",
+    logout: "Log out",
+    lang: "فارسی",
+    tabs: { entry: "Data Entry", invoices: "Invoices", people: "People", users: "Users", settings: "Settings" },
+    item: "Item name",
+    amount: "Amount (tomans)",
+    debtor: "Debtor",
+    creditor: "Creditor",
+    description: "Description",
+    submit: "Submit",
+    person1: "Person 1",
+    person2: "Person 2",
+    show: "Show statement",
+    settle: "Record settlement",
+    settleDate: "Settlement date",
+    note: "Note",
+    sendBale: "Send summary via Bale",
+    sendTelegram: "Send summary via Telegram",
+    pdfBale: "Send PDF via Bale",
+    pdfTelegram: "Send PDF via Telegram",
+    archive: "Settlement archive",
+    cols: ["Row", "Item name", "Amount", "Debtor", "Creditor", "Description", "Date"],
+    addPerson: "Add person",
+    name: "Name",
+    bale: "Bale ID",
+    telegram: "Telegram ID",
+    remove: "Remove",
+    createUser: "Create user",
+    role: "Role",
+    reset: "Reset password",
+    disable: "Disable",
+    enable: "Enable",
+    del: "Delete",
+    setup: "Set up Authenticator",
+    pick: "Select",
+    saved: "Saved",
+    fromStart: "the beginning",
+  },
+};
+
+let lang = localStorage.getItem("hesab-lang") || "fa";
+let me = null;
+let people = [];
+let tab = "entry";
+
+const $ = (id) => document.getElementById(id);
+
+function t() { return I18N[lang]; }
+
+function applyDir() {
+  document.documentElement.lang = lang === "fa" ? "fa" : "en";
+  document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
+  $("brand").textContent = t().brand;
+  $("login-title").textContent = t().loginTitle;
+  $("lbl-user").textContent = t().user;
+  $("lbl-pass").textContent = t().pass;
+  $("lbl-code").textContent = t().code;
+  $("login-btn").textContent = t().login;
+  $("logout-btn").textContent = t().logout;
+  $("lang-btn").textContent = t().lang;
+  document.title = t().brand;
+}
+
+function div(a, b) { return ~~(a / b); }
+function toJalaali(gy, gm, gd) {
+  const g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+  const gy2 = gm > 2 ? gy + 1 : gy;
+  let days = 355666 + 365 * gy + div(gy2 + 3, 4) - div(gy2 + 99, 100) + div(gy2 + 399, 400) + gd + g_d_m[gm - 1];
+  let jy = -1595 + 33 * div(days, 12053);
+  days %= 12053;
+  jy += 4 * div(days, 1461);
+  days %= 1461;
+  if (days > 365) { jy += div(days - 1, 365); days = (days - 1) % 365; }
+  const jm = days < 186 ? 1 + div(days, 31) : 7 + div(days - 186, 30);
+  const jd = 1 + (days < 186 ? days % 31 : (days - 186) % 30);
+  return { jy, jm, jd };
+}
+function toGregorian(jy, jm, jd) {
+  let jyy = jy + 1595;
+  let days = -355668 + 365 * jyy + div(jyy, 33) * 8 + div((jyy % 33) + 3, 4) + jd + (jm < 7 ? (jm - 1) * 31 : (jm - 7) * 30 + 186);
+  let gy = 400 * div(days, 146097);
+  days %= 146097;
+  if (days > 36524) { gy += 100 * div(--days, 36524); days %= 36524; if (days >= 365) days++; }
+  gy += 4 * div(days, 1461);
+  days %= 1461;
+  if (days > 365) { gy += div(days - 1, 365); days = (days - 1) % 365; }
+  let gd = days + 1;
+  const leap = (gy % 4 === 0 && gy % 100 !== 0) || gy % 400 === 0;
+  const sal = [0, 31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  let gm = 1;
+  for (; gm <= 12 && gd > sal[gm]; gm++) gd -= sal[gm];
+  return { gy, gm, gd };
+}
+function pad(n) { return String(n).padStart(2, "0"); }
+function formatWhen(iso) {
+  if (!iso) return "";
+  const normalized = String(iso).includes("T") ? String(iso) : String(iso).replace(" ", "T") + "Z";
+  const d = new Date(normalized);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  if (lang === "fa") {
+    const j = toJalaali(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    return `${j.jy}/${pad(j.jm)}/${pad(j.jd)}`;
+  }
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+function todayParts() {
+  const n = new Date();
+  if (lang === "fa") return toJalaali(n.getFullYear(), n.getMonth() + 1, n.getDate());
+  return { y: n.getFullYear(), m: n.getMonth() + 1, d: n.getDate() };
+}
+function dateInputsToIso(prefix) {
+  const y = Number($(prefix + "-y").value);
+  const m = Number($(prefix + "-m").value);
+  const d = Number($(prefix + "-d").value);
+  if (!y || !m || !d) return "";
+  const g = lang === "fa" ? toGregorian(y, m, d) : { gy: y, gm: m, gd: d };
+  return `${g.gy}-${pad(g.gm)}-${pad(g.gd)}`;
+}
+
+async function api(url, options = {}) {
+  const res = await fetch(url, {
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    ...options,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function personOptions(selected) {
+  const head = `<option value="">${esc(t().pick)}</option>`;
+  return head + people.map((p) => `<option value="${p.id}" ${Number(selected) === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+}
+
+function renderTabs() {
+  const items = [
+    ["entry", t().tabs.entry],
+    ["invoices", t().tabs.invoices],
+  ];
+  if (me.role === "admin") {
+    items.push(["people", t().tabs.people], ["users", t().tabs.users], ["settings", t().tabs.settings]);
+  } else if (!["entry", "invoices"].includes(tab)) tab = "entry";
+  $("tabs").innerHTML = items.map(([id, label]) => `<button type="button" class="tab ${tab === id ? "active" : ""}" data-tab="${id}">${label}</button>`).join("");
+  $("tabs").querySelectorAll(".tab").forEach((btn) => btn.addEventListener("click", () => { tab = btn.dataset.tab; render(); }));
+}
+
+function table(cols, rowsHtml) {
+  return `<div class="table-wrap"><table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rowsHtml || ""}</tbody></table></div>`;
+}
+
+function entryTable(rows) {
+  const body = rows.map((r, i) => `<tr>
+    <td>${i + 1}</td><td>${esc(r.item_name)}</td><td>${esc(r.amount)}</td>
+    <td>${esc(r.debtor_name)}</td><td>${esc(r.creditor_name)}</td>
+    <td>${esc(r.description)}</td><td>${esc(formatWhen(r.created_at))}</td>
+  </tr>`).join("");
+  return table(t().cols, body);
+}
+
+async function renderEntry() {
+  const data = await api("/api/entries");
+  $("main").innerHTML = `<section class="panel">
+    <form id="entry-form" class="card grid-form">
+      <div><label>${esc(t().item)}</label><input id="item-name" required /></div>
+      <div><label>${esc(t().amount)}</label><input id="amount" type="number" min="0.01" step="0.01" required /></div>
+      <div><label>${esc(t().debtor)}</label><select id="debtor" required>${personOptions()}</select></div>
+      <div><label>${esc(t().creditor)}</label><select id="creditor" required>${personOptions()}</select></div>
+      <div class="span-2"><label>${esc(t().description)}</label><input id="description" /></div>
+      <div><button class="neon neon-cyan" type="submit">${esc(t().submit)}</button></div>
+      <p id="entry-msg" class="error"></p>
+    </form>
+    ${entryTable(data.entries)}
+  </section>`;
+  $("entry-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    $("entry-msg").textContent = "";
+    try {
+      await api("/api/entries", {
+        method: "POST",
+        body: JSON.stringify({
+          itemName: $("item-name").value,
+          amount: $("amount").value,
+          debtorId: $("debtor").value,
+          creditorId: $("creditor").value,
+          description: $("description").value,
+        }),
+      });
+      await renderEntry();
+    } catch (err) {
+      $("entry-msg").textContent = err.message;
+    }
+  });
+}
+
+function balanceText(data) {
+  const p1 = data.person1.name;
+  const p2 = data.person2.name;
+  const net = data.totals.netForP1;
+  const from = data.from ? formatWhen(data.from + "T12:00:00Z") : t().fromStart;
+  const to = formatWhen(new Date().toISOString());
+  if (lang === "fa") {
+    const who = net < 0 ? `${p1} باید ${Math.abs(net)} تومان به ${p2} بدهد` : net > 0 ? `${p2} باید ${net} تومان به ${p1} بدهد` : "حساب صفر است";
+    return `از ${from} تا ${to}<br>جمع بدهکاری ${esc(p1)}: ${data.totals.p1Debt} تومان<br>جمع بستانکاری ${esc(p1)}: ${data.totals.p1Credit} تومان<br>${esc(who)}`;
+  }
+  const who = net < 0 ? `${p1} owes ${Math.abs(net)} tomans to ${p2}` : net > 0 ? `${p2} owes ${net} tomans to ${p1}` : "The balance is zero";
+  return `From ${from} to ${to}<br>${esc(p1)} total debt: ${data.totals.p1Debt} tomans<br>${esc(p1)} total credit: ${data.totals.p1Credit} tomans<br>${esc(who)}`;
+}
+
+async function renderInvoices() {
+  const archive = await api("/api/settlements");
+  const now = todayParts();
+  const y = now.jy || now.y;
+  const m = now.jm || now.m;
+  const d = now.jd || now.d;
+  $("main").innerHTML = `<section class="panel">
+    <form id="inv-form" class="card filters">
+      <div><label>${esc(t().person1)}</label><select id="p1">${personOptions()}</select></div>
+      <div><label>${esc(t().person2)}</label><select id="p2">${personOptions()}</select></div>
+      <div><button class="neon neon-cyan" type="submit">${esc(t().show)}</button></div>
+    </form>
+    <div id="statement"></div>
+    <form id="settle-form" class="card filters">
+      <div><label>${esc(t().settleDate)} (${lang === "fa" ? "شمسی" : "Gregorian"})</label>
+        <div class="row-actions">
+          <input id="set-y" type="number" value="${y}" />
+          <input id="set-m" type="number" value="${m}" />
+          <input id="set-d" type="number" value="${d}" />
+        </div>
+      </div>
+      <div><label>${esc(t().note)}</label><input id="settle-note" /></div>
+      <div><button class="neon neon-amber" type="submit">${esc(t().settle)}</button></div>
+      <div class="row-actions">
+        <button type="button" class="neon neon-lime" id="send-bale">${esc(t().sendBale)}</button>
+        <button type="button" class="neon neon-lime" id="send-tg">${esc(t().sendTelegram)}</button>
+        <button type="button" class="neon neon-magenta" id="pdf-bale">${esc(t().pdfBale)}</button>
+        <button type="button" class="neon neon-magenta" id="pdf-tg">${esc(t().pdfTelegram)}</button>
+      </div>
+      <p id="inv-msg" class="error"></p>
+    </form>
+    <h2>${esc(t().archive)}</h2>
+    ${table(["#", t().person1, t().person2, t().settleDate, t().amount], archive.settlements.map((s) => `<tr>
+      <td>${s.id}</td><td>${esc(s.p1_name)}</td><td>${esc(s.p2_name)}</td>
+      <td>${esc(formatWhen(s.settled_on + "T12:00:00Z"))}</td>
+      <td>${esc(s.owes_amount)} ${s.owes_name ? " / " + esc(s.owes_name) : ""}</td>
+    </tr>`).join(""))}
+  </section>`;
+
+  async function currentPair() {
+    return { person1: $("p1").value, person2: $("p2").value };
+  }
+  $("inv-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    $("inv-msg").textContent = "";
+    try {
+      const q = new URLSearchParams(await currentPair());
+      const data = await api("/api/statement?" + q.toString());
+      $("statement").innerHTML = entryTable(data.rows) + `<div class="totals">${balanceText(data)}</div>`;
+    } catch (err) { $("inv-msg").textContent = err.message; }
+  });
+  $("settle-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try {
+      const pair = await currentPair();
+      await api("/api/settlements", { method: "POST", body: JSON.stringify({ ...pair, settledOn: dateInputsToIso("set"), note: $("settle-note").value }) });
+      $("inv-msg").className = "ok";
+      $("inv-msg").textContent = t().saved;
+      await renderInvoices();
+    } catch (err) { $("inv-msg").className = "error"; $("inv-msg").textContent = err.message; }
+  });
+  async function send(kind, channel) {
+    $("inv-msg").className = "error";
+    $("inv-msg").textContent = "";
+    try {
+      const pair = await currentPair();
+      const path = kind === "pdf" ? "/api/send-pdf" : "/api/send-summary";
+      const result = await api(path, { method: "POST", body: JSON.stringify({ ...pair, channel, lang }) });
+      $("inv-msg").className = "ok";
+      $("inv-msg").textContent = t().saved + (result.errors?.length ? " / " + result.errors.join(" | ") : "");
+    } catch (err) { $("inv-msg").textContent = err.message; }
+  }
+  $("send-bale").onclick = () => send("text", "bale");
+  $("send-tg").onclick = () => send("text", "telegram");
+  $("pdf-bale").onclick = () => send("pdf", "bale");
+  $("pdf-tg").onclick = () => send("pdf", "telegram");
+}
+
+async function renderPeople() {
+  $("main").innerHTML = `<section class="panel">
+    <form id="person-form" class="card grid-form">
+      <div><label>${esc(t().name)}</label><input id="pname" required /></div>
+      <div><label>${esc(t().bale)}</label><input id="pbale" /></div>
+      <div><label>${esc(t().telegram)}</label><input id="ptg" /></div>
+      <div><button class="neon neon-cyan">${esc(t().addPerson)}</button></div>
+      <p id="pmsg" class="error"></p>
+    </form>
+    ${table(["#", t().name, t().bale, t().telegram, ""], people.map((p) => `<tr>
+      <td>${p.id}</td><td>${esc(p.name)}</td><td>${esc(p.baleId)}</td><td>${esc(p.telegramId)}</td>
+      <td><button class="neon neon-magenta" data-del="${p.id}">${esc(t().remove)}</button></td>
+    </tr>`).join(""))}
+  </section>`;
+  $("person-form").onsubmit = async (ev) => {
+    ev.preventDefault();
+    try {
+      await api("/api/people", { method: "POST", body: JSON.stringify({ name: $("pname").value, baleId: $("pbale").value, telegramId: $("ptg").value }) });
+      people = (await api("/api/people")).people;
+      renderPeople();
+    } catch (err) { $("pmsg").textContent = err.message; }
+  };
+  $("main").querySelectorAll("[data-del]").forEach((btn) => btn.onclick = async () => {
+    await api("/api/people/" + btn.dataset.del, { method: "DELETE" });
+    people = (await api("/api/people")).people;
+    renderPeople();
+  });
+}
+
+async function renderUsers() {
+  const data = await api("/api/users");
+  $("main").innerHTML = `<section class="panel">
+    <form id="user-form" class="card grid-form">
+      <div><label>${esc(t().user)}</label><input id="nu" required /></div>
+      <div><label>${esc(t().pass)}</label><input id="np" type="password" required /></div>
+      <div><label>${esc(t().role)}</label><select id="nr"><option value="user">User</option><option value="admin">Admin</option></select></div>
+      <div><label>${esc(t().bale)}</label><input id="nb" /></div>
+      <div><label>${esc(t().telegram)}</label><input id="nt" /></div>
+      <div><button class="neon neon-cyan">${esc(t().createUser)}</button></div>
+      <p id="umsg" class="error"></p>
+    </form>
+    ${table([t().user, t().role, t().bale, t().telegram, ""], data.users.map((u) => `<tr>
+      <td>${esc(u.username)}</td><td>${esc(u.role)}</td><td>${esc(u.baleId)}</td><td>${esc(u.telegramId)}</td>
+      <td class="row-actions">
+        <button class="neon neon-amber" data-pass="${u.id}">${esc(t().reset)}</button>
+        <button class="neon neon-lime" data-en="${u.id}" data-on="${u.enabled ? "1" : "0"}">${u.enabled ? esc(t().disable) : esc(t().enable)}</button>
+        <button class="neon neon-magenta" data-user-del="${u.id}">${esc(t().del)}</button>
+      </td>
+    </tr>`).join(""))}
+    <button type="button" id="setup-totp" class="neon neon-cyan">${esc(t().setup)}</button>
+  </section>`;
+  $("user-form").onsubmit = async (ev) => {
+    ev.preventDefault();
+    try {
+      await api("/api/users", { method: "POST", body: JSON.stringify({ username: $("nu").value, password: $("np").value, role: $("nr").value, baleId: $("nb").value, telegramId: $("nt").value }) });
+      renderUsers();
+    } catch (err) { $("umsg").textContent = err.message; }
+  };
+  $("main").querySelectorAll("[data-pass]").forEach((btn) => btn.onclick = async () => {
+    const password = prompt(t().pass);
+    if (!password) return;
+    try { await api("/api/users/" + btn.dataset.pass, { method: "PATCH", body: JSON.stringify({ password }) }); renderUsers(); }
+    catch (err) { $("umsg").textContent = err.message; }
+  });
+  $("main").querySelectorAll("[data-en]").forEach((btn) => btn.onclick = async () => {
+    await api("/api/users/" + btn.dataset.en, { method: "PATCH", body: JSON.stringify({ enabled: btn.dataset.on !== "1" }) });
+    renderUsers();
+  });
+  $("main").querySelectorAll("[data-user-del]").forEach((btn) => btn.onclick = async () => {
+    if (!confirm("Delete?")) return;
+    try { await api("/api/users/" + btn.dataset.userDel, { method: "DELETE" }); renderUsers(); }
+    catch (err) { $("umsg").textContent = err.message; }
+  });
+  $("setup-totp").onclick = () => startTotp(false);
+}
+
+async function renderSettings() {
+  const s = await api("/api/settings");
+  $("main").innerHTML = `<section class="panel settings-box">
+    <form id="settings-form" class="card grid-form">
+      <div class="span-2"><label>Telegram bot token</label><input id="tg-token" value="${esc(s.telegramBotToken)}" /></div>
+      <div class="span-2"><label>Bale bot token</label><input id="bale-token" value="${esc(s.baleBotToken)}" /></div>
+      <div><button class="neon neon-cyan" type="submit">Save settings</button></div>
+      <p id="smsg" class="error"></p>
+      <div class="span-2">
+        <p>These tokens are stored in the database and can be changed here. Chat IDs belong on each user and each person.</p>
+        <p>Google Authenticator and Bitwarden both understand the same 6-digit TOTP code. Use Set up Authenticator on the Users tab.</p>
+      </div>
+    </form>
+  </section>`;
+  $("settings-form").onsubmit = async (ev) => {
+    ev.preventDefault();
+    try {
+      await api("/api/settings", { method: "PUT", body: JSON.stringify({ telegramBotToken: $("tg-token").value, baleBotToken: $("bale-token").value }) });
+      $("smsg").className = "ok";
+      $("smsg").textContent = "Saved";
+    } catch (err) { $("smsg").textContent = err.message; }
+  };
+}
+
+async function render() {
+  applyDir();
+  renderTabs();
+  $("who").textContent = me.username + " (" + me.role + ")";
+  if (tab === "entry") return renderEntry();
+  if (tab === "invoices") return renderInvoices();
+  if (tab === "people") return renderPeople();
+  if (tab === "users") return renderUsers();
+  if (tab === "settings") return renderSettings();
+}
+
+async function startTotp(forced) {
+  const data = await api("/api/totp/start", { method: "POST", body: "{}" });
+  $("modal").classList.remove("hidden");
+  $("modal-title").textContent = "Authenticator";
+  $("modal-text").textContent = forced
+    ? "Scan this QR in Google Authenticator or Bitwarden, then enter the 6-digit code. You cannot skip this step."
+    : "Scan this QR in Google Authenticator or Bitwarden, then enter the 6-digit code.";
+  $("modal-qr").src = data.qr;
+  $("modal-secret").textContent = data.secret;
+  $("modal-code").value = "";
+  $("modal-error").textContent = "";
+  $("modal-ok").onclick = async () => {
+    try {
+      await api("/api/totp/confirm", { method: "POST", body: JSON.stringify({ code: $("modal-code").value }) });
+      $("modal").classList.add("hidden");
+      me.totpEnabled = true;
+    } catch (err) { $("modal-error").textContent = err.message; }
+  };
+}
+
+async function showApp(user, mustSetupTotp) {
+  me = user;
+  people = (await api("/api/people")).people;
+  $("login-view").classList.add("hidden");
+  $("app-view").classList.remove("hidden");
+  await render();
+  if (mustSetupTotp) await startTotp(true);
+}
+
+$("lang-btn").onclick = async () => {
+  lang = lang === "fa" ? "en" : "fa";
+  localStorage.setItem("hesab-lang", lang);
+  applyDir();
+  if (me) await render();
+};
+$("login-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  $("login-error").textContent = "";
+  try {
+    const data = await api("/api/login", { method: "POST", body: JSON.stringify({ username: $("login-username").value, password: $("login-password").value, code: $("login-code").value }) });
+    await showApp(data.user, data.mustSetupTotp);
+  } catch (err) { $("login-error").textContent = err.message; }
+};
+$("logout-btn").onclick = async () => {
+  await api("/api/logout", { method: "POST", body: "{}" });
+  location.reload();
+};
+
+applyDir();
+api("/api/me").then((data) => showApp(data.user, data.mustSetupTotp)).catch(() => {});

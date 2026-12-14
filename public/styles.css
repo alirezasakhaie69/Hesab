@@ -35,14 +35,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 label { color: var(--muted); font-size: 0.92rem; }
 input, select, textarea {
-  width: 100%;
-  padding: 12px 14px;
+  width: auto;
+  max-width: 100%;
+  field-sizing: content;
+  padding: 5px 10px;
   border-radius: 14px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.06);
   outline: none;
 }
-textarea { min-height: 80px; resize: vertical; }
+textarea { min-height: 0; resize: vertical; }
 .neon {
   border: 1px solid rgba(255, 255, 255, 0.72);
   border-radius: 999px;
@@ -54,28 +56,29 @@ textarea { min-height: 80px; resize: vertical; }
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.75),
-    inset 0 -10px 16px rgba(0, 0, 0, 0.18),
-    0 0 16px rgba(255, 186, 40, 0.55);
+    inset 0 -6px 10px rgba(0, 0, 0, 0.12),
+    0 0 10px rgba(255, 186, 40, 0.28);
 }
+button.neon { width: auto; height: auto; flex: 0 0 auto; align-self: center; }
 .neon-cyan {
   background: rgba(0, 210, 255, 0.25);
   border-color: rgba(190, 255, 255, 0.9);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), inset 0 -10px 16px rgba(0,40,60,0.25), 0 0 18px rgba(0, 230, 255, 0.85), 0 0 34px rgba(0, 160, 255, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), inset 0 -6px 10px rgba(0,40,60,0.12), 0 0 10px rgba(0, 230, 255, 0.42), 0 0 18px rgba(0, 160, 255, 0.2);
 }
 .neon-magenta {
   background: rgba(255, 40, 190, 0.25);
   border-color: rgba(255, 190, 240, 0.9);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.75), inset 0 -10px 16px rgba(40,0,30,0.25), 0 0 18px rgba(255, 43, 214, 0.8);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.75), inset 0 -6px 10px rgba(40,0,30,0.12), 0 0 10px rgba(255, 43, 214, 0.4);
 }
 .neon-lime {
   background: rgba(170, 255, 60, 0.25);
   border-color: rgba(230, 255, 180, 0.9);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.75), inset 0 -10px 16px rgba(10,30,0,0.22), 0 0 18px rgba(190, 255, 60, 0.7);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.75), inset 0 -6px 10px rgba(10,30,0,0.12), 0 0 10px rgba(190, 255, 60, 0.35);
 }
 .neon-amber {
   background: rgba(255, 150, 20, 0.25);
   border-color: rgba(255, 220, 150, 0.95);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), inset 0 -10px 16px rgba(40,20,0,0.25), 0 0 18px rgba(255, 160, 20, 0.9), 0 0 32px rgba(255, 90, 0, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), inset 0 -6px 10px rgba(40,20,0,0.12), 0 0 10px rgba(255, 160, 20, 0.45), 0 0 18px rgba(255, 90, 0, 0.22);
 }
 .neon:disabled { opacity: 0.45; cursor: not-allowed; }
 .topbar, .tabs {
@@ -126,12 +129,15 @@ textarea { min-height: 80px; resize: vertical; }
 main { padding: 0 12px 28px; }
 .panel { display: grid; gap: 14px; }
 .grid-form, .filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: 10px;
   padding: 14px;
 }
-.span-2 { grid-column: span 2; }
+.grid-form > div, .filters > div { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; }
+.span-2 { flex: 1 1 100%; }
+.span-2 input, .span-2 textarea { width: 100%; field-sizing: fixed; }
 .table-wrap { overflow: auto; border-radius: 18px; border: 1px solid var(--line); }
 table { width: 100%; border-collapse: collapse; min-width: 760px; background: rgba(8, 12, 22, 0.55); }
 th, td { border: 1px solid rgba(255, 255, 255, 0.12); padding: 10px; text-align: center; }
@@ -151,7 +157,8 @@ th { position: sticky; top: 0; background: #151b2d; }
 .modal-card { width: min(460px, 100%); padding: 18px; display: grid; gap: 10px; }
 .modal-card img { width: min(260px, 100%); margin: 0 auto; background: white; border-radius: 12px; }
 .settings-box { direction: ltr; text-align: left; }
-.row-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: flex-start; }
+.row-actions input { width: auto; field-sizing: content; }
 @media (max-width: 720px) {
   .span-2 { grid-column: auto; }
   .topbar { align-items: stretch; }

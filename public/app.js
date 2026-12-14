@@ -453,7 +453,7 @@ function bindTotpButton() {
 async function render() {
   applyDir();
   renderTabs();
-  $("who").textContent = me.username + " (" + me.role + ")";
+  $("who").textContent = me.username;
   bindTotpButton();
   if (tab === "entry") return renderEntry();
   if (tab === "invoices") return renderInvoices();

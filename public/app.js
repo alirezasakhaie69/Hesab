@@ -39,6 +39,9 @@ const I18N = {
     enable: "فعال",
     del: "حذف",
     setup: "فعال‌سازی Authenticator",
+    authOff: "غیرفعال کردن Authenticator",
+    authOffHint: "برای خاموش کردن، کد فعلی Authenticator را وارد کنید.",
+    cancel: "انصراف",
     pick: "انتخاب کنید",
     saved: "ذخیره شد",
     fromStart: "از ابتدا",
@@ -83,6 +86,9 @@ const I18N = {
     enable: "Enable",
     del: "Delete",
     setup: "Set up Authenticator",
+    authOff: "Turn off Authenticator",
+    authOffHint: "Enter the current Authenticator code to turn it off.",
+    cancel: "Cancel",
     pick: "Select",
     saved: "Saved",
     fromStart: "the beginning",
@@ -389,7 +395,6 @@ async function renderUsers() {
         <button class="neon neon-magenta" data-user-del="${u.id}">${esc(t().del)}</button>
       </td>
     </tr>`).join(""))}
-    <button type="button" id="setup-totp" class="neon neon-cyan">${esc(t().setup)}</button>
   </section>`;
   $("user-form").onsubmit = async (ev) => {
     ev.preventDefault();
@@ -413,7 +418,6 @@ async function renderUsers() {
     try { await api("/api/users/" + btn.dataset.userDel, { method: "DELETE" }); renderUsers(); }
     catch (err) { $("umsg").textContent = err.message; }
   });
-  $("setup-totp").onclick = () => startTotp(false);
 }
 
 async function renderSettings() {
@@ -426,7 +430,7 @@ async function renderSettings() {
       <p id="smsg" class="error"></p>
       <div class="span-2">
         <p>These tokens are stored in the database and can be changed here. Chat IDs belong on each user and each person.</p>
-        <p>Google Authenticator and Bitwarden both understand the same 6-digit TOTP code. Use Set up Authenticator on the Users tab.</p>
+        <p>Google Authenticator and Bitwarden both understand the same 6-digit TOTP code. Each user turns it on or off with the Authenticator button. It is optional.</p>
       </div>
     </form>
   </section>`;
@@ -440,10 +444,17 @@ async function renderSettings() {
   };
 }
 
+function bindTotpButton() {
+  const btn = $("totp-btn");
+  btn.textContent = me.totpEnabled ? t().authOff : t().setup;
+  btn.onclick = () => (me.totpEnabled ? disableTotp() : startTotp());
+}
+
 async function render() {
   applyDir();
   renderTabs();
   $("who").textContent = me.username + " (" + me.role + ")";
+  bindTotpButton();
   if (tab === "entry") return renderEntry();
   if (tab === "invoices") return renderInvoices();
   if (tab === "people") return renderPeople();
@@ -451,13 +462,18 @@ async function render() {
   if (tab === "settings") return renderSettings();
 }
 
-async function startTotp(forced) {
-  const data = await api("/api/totp/start", { method: "POST", body: "{}" });
+function openModal() {
   $("modal").classList.remove("hidden");
+  $("modal-cancel").textContent = t().cancel;
+  $("modal-cancel").onclick = () => $("modal").classList.add("hidden");
+}
+
+async function startTotp() {
+  const data = await api("/api/totp/start", { method: "POST", body: "{}" });
+  openModal();
   $("modal-title").textContent = "Authenticator";
-  $("modal-text").textContent = forced
-    ? "Scan this QR in Google Authenticator or Bitwarden, then enter the 6-digit code. You cannot skip this step."
-    : "Scan this QR in Google Authenticator or Bitwarden, then enter the 6-digit code.";
+  $("modal-text").textContent = "Scan this QR in Google Authenticator or Bitwarden, then enter the 6-digit code. You can cancel and turn it on later.";
+  $("modal-qr").classList.remove("hidden");
   $("modal-qr").src = data.qr;
   $("modal-secret").textContent = data.secret;
   $("modal-code").value = "";
@@ -467,17 +483,35 @@ async function startTotp(forced) {
       await api("/api/totp/confirm", { method: "POST", body: JSON.stringify({ code: $("modal-code").value }) });
       $("modal").classList.add("hidden");
       me.totpEnabled = true;
+      bindTotpButton();
     } catch (err) { $("modal-error").textContent = err.message; }
   };
 }
 
-async function showApp(user, mustSetupTotp) {
+function disableTotp() {
+  openModal();
+  $("modal-title").textContent = "Authenticator";
+  $("modal-text").textContent = t().authOffHint;
+  $("modal-qr").classList.add("hidden");
+  $("modal-secret").textContent = "";
+  $("modal-code").value = "";
+  $("modal-error").textContent = "";
+  $("modal-ok").onclick = async () => {
+    try {
+      await api("/api/totp/disable", { method: "POST", body: JSON.stringify({ code: $("modal-code").value }) });
+      $("modal").classList.add("hidden");
+      me.totpEnabled = false;
+      bindTotpButton();
+    } catch (err) { $("modal-error").textContent = err.message; }
+  };
+}
+
+async function showApp(user) {
   me = user;
   people = (await api("/api/people")).people;
   $("login-view").classList.add("hidden");
   $("app-view").classList.remove("hidden");
   await render();
-  if (mustSetupTotp) await startTotp(true);
 }
 
 $("lang-btn").onclick = async () => {

@@ -128,7 +128,7 @@ app.post("/api/login", (req, res) => {
     if (!verifyTotp(user, code)) return res.status(401).json({ error: "Invalid authenticator code" });
   }
   req.session.userId = user.id;
-  res.json({ user: publicUser(user), mustSetupTotp: !user.totp_enabled });
+  res.json({ user: publicUser(user), mustSetupTotp: false });
 });
 
 app.post("/api/logout", (req, res) => {
@@ -136,7 +136,7 @@ app.post("/api/logout", (req, res) => {
 });
 
 app.get("/api/me", requireUser, (req, res) => {
-  res.json({ user: publicUser(req.user), mustSetupTotp: !req.user.totp_enabled });
+  res.json({ user: publicUser(req.user), mustSetupTotp: false });
 });
 
 app.post("/api/totp/start", requireUser, async (req, res) => {
@@ -162,6 +162,13 @@ app.post("/api/totp/confirm", requireUser, (req, res) => {
   if (!verifyTotp(fake, req.body.code)) return res.status(400).json({ error: "Invalid authenticator code" });
   db.prepare("UPDATE users SET totp_secret = ?, totp_enabled = 1 WHERE id = ?").run(pending, req.user.id);
   delete req.session.pendingTotp;
+  res.json({ ok: true });
+});
+
+app.post("/api/totp/disable", requireUser, (req, res) => {
+  if (!req.user.totp_enabled) return res.json({ ok: true });
+  if (!verifyTotp(req.user, req.body.code)) return res.status(400).json({ error: "Invalid authenticator code" });
+  db.prepare("UPDATE users SET totp_secret = '', totp_enabled = 0 WHERE id = ?").run(req.user.id);
   res.json({ ok: true });
 });
 

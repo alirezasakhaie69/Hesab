@@ -154,8 +154,14 @@ main { padding: 0 12px 28px; }
 .span-2 { flex: 1 1 100%; }
 .span-2 input, .span-2 textarea { width: 100%; field-sizing: fixed; }
 .table-wrap { overflow: auto; border-radius: 18px; border: 1px solid var(--line); }
-table { width: 100%; border-collapse: collapse; min-width: 760px; background: rgba(8, 12, 22, 0.55); }
-th, td { border: 1px solid rgba(255, 255, 255, 0.12); padding: 10px; text-align: center; }
+table { width: 100%; border-collapse: collapse; min-width: 0; table-layout: fixed; background: rgba(8, 12, 22, 0.55); }
+th, td { border: 1px solid rgba(255, 255, 255, 0.12); padding: 10px; text-align: center; overflow-wrap: anywhere; word-break: break-word; }
+table { display: table; }
+thead { display: table-header-group; }
+tbody { display: table-row-group; }
+tr { display: table-row; }
+th, td { display: table-cell; }
+td::before { content: none; }
 th { position: sticky; top: 0; background: #151b2d; }
 .totals { padding: 12px 4px; line-height: 1.7; }
 .error { color: #ff8aa6; min-height: 1.2em; }

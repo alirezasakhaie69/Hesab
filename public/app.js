@@ -253,7 +253,10 @@ function openCalendar(prefix, anchor) {
   document.body.appendChild(pop);
   const rect = anchor.getBoundingClientRect();
   pop.style.top = `${rect.bottom + 6}px`;
-  pop.style.left = `${Math.max(8, rect.left)}px`;
+  const shift = 2 * 96 / 2.54;
+  let left = rect.left - shift;
+  left = Math.max(8, Math.min(left, window.innerWidth - pop.offsetWidth - 8));
+  pop.style.left = `${left}px`;
 }
 document.addEventListener("click", (ev) => {
   if (ev.target.closest("#cal-pop") || ev.target.closest(".cal-btn")) return;

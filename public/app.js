@@ -135,7 +135,7 @@ function t() { return I18N[lang]; }
 function applyDir() {
   document.documentElement.lang = lang === "fa" ? "fa" : "en";
   document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
-  $("brand").textContent = t().brand;
+  $("brand-name").textContent = t().brand;
   $("login-title").textContent = t().loginTitle;
   $("lbl-user").textContent = t().user;
   $("lbl-pass").textContent = t().pass;
